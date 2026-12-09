@@ -1,0 +1,431 @@
+<script setup lang="ts">
+// Merged track list page for albums, playlists and Favorites. Your own playlists have an edit mode: rename, delete, remove and reorder
+// songs. Favorites has a heart for a cover and tabs for songs and
+// albums; the songs can always be dragged into order (online only).
+import { computed, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import type { Album, AlbumWithSongs, PlaylistWithSongs, Song } from "@/api";
+import FavoriteSwitch from "@/components/FavoriteSwitch.vue";
+import Icon from "@/components/Icon.vue";
+import Platter from "@/components/Platter.vue";
+import Tile from "@/components/Tile.vue";
+import TrackList from "@/components/TrackList.vue";
+import { useApi } from "@/composables/useApi";
+import { useCoverPalette } from "@/composables/useCoverPalette";
+import { formatDuration } from "@/format";
+import type { QueueSource } from "@/queue";
+import { addToQueue, playList, playNext } from "@/stores/playback";
+import { usePlayer } from "@/stores/player";
+import { confirmAction, promptText } from "@/stores/dialog";
+import { pin, unpin, useDownloads } from "@/stores/downloads";
+import { moveFavorite, setFavorite, useFavorites } from "@/stores/favorites";
+import { useNetwork } from "@/stores/network";
+import {
+  deletePlaylist,
+  isOwnPlaylist,
+  movePlaylistSong,
+  removeFromPlaylist,
+  renamePlaylist,
+} from "@/stores/playlists";
+
+const props = defineProps<{ kind: "album" | "playlist" | "favorites"; id: string }>();
+
+// Raw responses are cached under the same keys as playback.getAlbum/getPlaylist,
+// so "Play from" in the track menu doesn't refetch. Favorites come from their store.
+const raw = useApi<AlbumWithSongs | PlaylistWithSongs>(
+  () => (props.kind === "favorites" ? undefined : `${props.kind}:${props.id}`),
+  (c, signal) =>
+    props.kind === "album" ? c.getAlbum(props.id, { signal }) : c.getPlaylist(props.id, { signal }),
+);
+const { error, loading } = raw;
+
+interface Collection {
+  title: string;
+  by?: string;
+  byLink?: string;
+  coverArt?: string;
+  year?: number;
+  songs: Song[];
+  editable: boolean;
+  /** Favorites: the favorite albums. */
+  albums?: Album[];
+}
+
+const favorites = useFavorites();
+
+// Favorites' tabs (?f=albums; songs by default).
+const FAV_TABS = ["songs", "albums"] as const;
+const route = useRoute();
+const favTab = computed(() =>
+  props.kind === "favorites" && route.query.f === "albums" ? "albums" : "songs",
+);
+
+/** The album, for its favorite switch: without its songs, which the favorites list
+ * (and its offline copy) doesn't need. */
+const album = computed<Album | undefined>(() => {
+  if (props.kind !== "album" || !raw.data.value) return undefined;
+  const { song: _song, ...entry } = raw.data.value as AlbumWithSongs;
+  return entry;
+});
+const { online } = useNetwork();
+
+const data = computed<Collection | undefined>(() => {
+  if (props.kind === "favorites") {
+    return {
+      title: "Favorites",
+      by: "Your favorite songs and albums",
+      songs: favorites.songs.value,
+      albums: favorites.albums.value,
+      editable: false, // reordered in place, no edit mode
+    };
+  }
+  const r = raw.data.value;
+  if (!r) return undefined;
+  if (props.kind === "playlist") {
+    const p = r as PlaylistWithSongs;
+    return {
+      title: p.name,
+      by: p.comment || (p.owner ? `Playlist by ${p.owner}` : "Playlist"),
+      coverArt: p.coverArt,
+      songs: p.entry ?? [],
+      editable: isOwnPlaylist(p),
+    };
+  }
+  const a = r as AlbumWithSongs;
+  return {
+    title: a.name,
+    by: a.displayArtist ?? a.artist,
+    byLink: a.artistId ? `/artist/${a.artistId}` : undefined,
+    coverArt: a.coverArt,
+    year: a.year,
+    songs: a.song ?? [],
+    editable: false,
+  };
+});
+
+// Stage colors from the cover instead of the default yellow and orange.
+const stageColors = useCoverPalette(() => data.value?.coverArt);
+
+const source = computed<QueueSource>(() => ({
+  kind: props.kind,
+  id: props.id,
+  name: data.value?.title ?? "",
+}));
+const meta = computed(() => {
+  const d = data.value;
+  if (!d) return "";
+  const total = d.songs.reduce((sum, s) => sum + (s.duration ?? 0), 0);
+  return [d.year, `${d.songs.length} tracks`, formatDuration(total)].filter(Boolean).join(" · ");
+});
+
+const { state, player } = usePlayer();
+const isThisPlaying = computed(
+  () => state.value.queue.source?.id === props.id && state.value.queue.source.kind === props.kind,
+);
+// Edit mode (own playlists).
+const router = useRouter();
+const editing = ref(false);
+watch(
+  () => props.id,
+  () => (editing.value = false),
+);
+async function rename() {
+  const name = await promptText({
+    title: "Rename playlist",
+    value: data.value?.title,
+    confirm: "Rename",
+  });
+  if (name && name !== data.value?.title) await renamePlaylist(props.id, name);
+}
+async function remove() {
+  const ok = await confirmAction({
+    title: "Delete playlist",
+    text: `Delete “${data.value?.title}”? This can't be undone.`,
+    confirm: "Delete",
+  });
+  if (!ok) return;
+  if (await deletePlaylist(props.id)) {
+    void unpin("playlist", props.id);
+    await router.replace({ name: "library", query: { f: "playlists" } });
+  }
+}
+
+// Download (pin) the album or playlist to this device; personal devices only.
+// Favorites aren't downloadable (yet).
+const downloads = useDownloads();
+const pinKind = computed(() => (props.kind === "favorites" ? undefined : props.kind));
+const canDownload = computed(() => downloads.enabled.value && pinKind.value !== undefined);
+const pinned = computed(() => pinKind.value && downloads.pinOf(pinKind.value, props.id));
+const pinState = computed(() => {
+  const p = pinned.value;
+  if (!p) return { label: "Download", done: false };
+  const { done, total } = downloads.progress(p);
+  return done < total ? { label: `${done}/${total}`, done: false } : { label: "Saved", done: true };
+});
+async function toggleDownload() {
+  const d = data.value;
+  const kind = pinKind.value;
+  if (!d || !kind) return;
+  if (!pinned.value) {
+    await pin(kind, props.id, d.title, d.songs, d.coverArt);
+    return;
+  }
+  const ok = await confirmAction({
+    title: "Remove download",
+    text: `Remove “${d.title}” from this device? Songs that are also in another download stay.`,
+    confirm: "Remove",
+  });
+  if (ok) await unpin(kind, props.id);
+}
+
+function removeSong(index: number) {
+  if (props.kind !== "favorites") return void removeFromPlaylist(props.id, index);
+  const song = data.value?.songs[index];
+  if (song) setFavorite("song", song, false);
+}
+function moveSong(from: number, to: number) {
+  if (props.kind === "favorites") moveFavorite(from, to);
+  else void movePlaylistSong(props.id, from, to);
+}
+
+function play() {
+  if (isThisPlaying.value) player.toggle();
+  else if (data.value) playList(data.value.songs, 0, source.value);
+}
+</script>
+
+<template>
+  <div class="page">
+    <p v-if="error" class="micro hot">{{ error }}</p>
+    <p v-else-if="loading && !data" class="micro">Loading…</p>
+
+    <div v-if="data" class="tl">
+      <div class="side">
+        <div class="jog-stage" :style="stageColors">
+          <div class="split-ticks"></div>
+          <Platter :cover-art="data.coverArt" :still="!isThisPlaying">
+            <template v-if="kind === 'favorites'" #default>
+              <span class="heart-label"><Icon name="heart" :size="40" /></span>
+            </template>
+          </Platter>
+          <div class="meta-card">
+            <div class="card-top">
+              <span class="micro hot">{{
+                kind === "album"
+                  ? "Album // side A+B"
+                  : kind === "playlist"
+                    ? "Playlist // mix"
+                    : "Favorites // keepers"
+              }}</span>
+              <FavoriteSwitch v-if="album" kind="album" :item="album" />
+            </div>
+            <h1 class="title-lg">{{ data.title }}</h1>
+            <p class="sub">
+              <RouterLink v-if="data.byLink" :to="data.byLink">{{
+                data.by?.toUpperCase()
+              }}</RouterLink>
+              <template v-else>{{ data.by }}</template>
+            </p>
+            <p class="sub meta">{{ meta }}</p>
+          </div>
+        </div>
+        <div class="actions" :class="{ four: canDownload }">
+          <!-- Same keys as the now-playing transport. -->
+          <button class="tile hero" :disabled="!data.songs.length" @click="play">
+            <span class="disc">
+              <Icon :name="isThisPlaying && state.playing ? 'pause' : 'play'" :size="20" />
+            </span>
+            <span class="micro xs">{{ isThisPlaying && state.playing ? "Pause" : "Play" }}</span>
+          </button>
+          <button class="tile" :disabled="!data.songs.length" @click="playNext(data.songs)">
+            <span class="disc"><Icon name="next" :size="17" /></span>
+            <span class="micro xs">Play next</span>
+          </button>
+          <button class="tile" :disabled="!data.songs.length" @click="addToQueue(data.songs)">
+            <span class="disc"><Icon name="queue" :size="17" /></span>
+            <span class="micro xs">Add to Queue</span>
+          </button>
+          <button
+            v-if="canDownload"
+            class="tile"
+            :class="{ 'is-on': pinned }"
+            :disabled="!data.songs.length"
+            :aria-pressed="!!pinned"
+            :aria-label="pinned ? `Downloaded: ${pinState.label}. Remove download` : 'Download'"
+            @click="toggleDownload"
+          >
+            <span class="disc"
+              ><Icon :name="pinState.done ? 'saved' : 'download'" :size="17"
+            /></span>
+            <span class="micro xs">{{ pinState.label }}</span>
+          </button>
+        </div>
+        <div v-if="data.editable" class="edit-bar">
+          <template v-if="editing">
+            <button class="pill sm" @click="rename">Rename</button>
+            <button class="pill sm" @click="remove">Delete</button>
+            <button class="pill sm is-on" @click="editing = false">Done</button>
+          </template>
+          <button v-else class="pill sm" @click="editing = true">Edit playlist</button>
+        </div>
+      </div>
+      <div class="tracks">
+        <!-- Favorites: songs or albums, like the library's filter (kept in the URL). -->
+        <div v-if="kind === 'favorites'" class="chips" role="tablist">
+          <button
+            v-for="t in FAV_TABS"
+            :key="t"
+            class="pill"
+            role="tab"
+            :aria-selected="favTab === t"
+            :class="{ 'is-on': favTab === t }"
+            @click="router.replace({ query: t === 'songs' ? {} : { f: t } })"
+          >
+            {{ t === "songs" ? "Songs" : "Albums" }}
+            <span class="count">{{ t === "songs" ? data.songs.length : data.albums?.length }}</span>
+          </button>
+        </div>
+        <template v-if="favTab === 'albums'">
+          <div v-if="data.albums?.length" class="grid-albums">
+            <Tile
+              v-for="a in data.albums"
+              :key="a.id"
+              :to="`/album/${a.id}`"
+              :cover="a.coverArt"
+              :title="a.name"
+              :sub="a.artist"
+            />
+          </div>
+          <p v-else class="micro empty">
+            No favorite albums yet. Flip the heart switch on an album's page.
+          </p>
+        </template>
+        <template v-else>
+          <TrackList
+            :songs="data.songs"
+            :source="source"
+            :covers="kind !== 'album'"
+            :artist="kind === 'album' ? data.by : undefined"
+            :editable="editing"
+            :reorderable="kind === 'favorites' && online"
+            @remove="removeSong"
+            @move="moveSong"
+          />
+          <p v-if="!data.songs.length" class="micro empty">
+            {{
+              kind === "favorites"
+                ? "No favorite songs yet. Flip the heart switch on any song."
+                : "No tracks."
+            }}
+          </p>
+          <div v-else class="micro empty">{{ meta }}</div>
+        </template>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.tl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+@container dev (min-width: 900px) {
+  .tl {
+    grid-template-columns: 400px minmax(0, 1fr);
+    align-items: start;
+    gap: 28px;
+  }
+  .side {
+    position: sticky;
+    top: 0;
+  }
+  .jog-stage {
+    flex-direction: column;
+    align-items: stretch;
+    --split: 35%;
+  }
+  .jog-stage .split-ticks {
+    top: 35%;
+  }
+  .jog-stage .platter {
+    --size: 220px;
+    align-self: center;
+  }
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.meta-card h1 {
+  margin: 6px 0 2px;
+}
+.meta {
+  margin-top: 6px;
+}
+.actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.actions.four {
+  grid-template-columns: repeat(4, 1fr);
+}
+.actions .tile {
+  padding: 10px 4px;
+}
+.actions .disc {
+  width: 40px;
+  height: 40px;
+}
+.actions .hero .disc {
+  width: 48px;
+  height: 48px;
+}
+.actions .tile:disabled {
+  opacity: 0.45;
+}
+.edit-bar {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+.empty {
+  text-align: center;
+  padding: 10px;
+}
+.tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.pill .count {
+  margin-left: 6px;
+  opacity: 0.6;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+/* Favorites' record label: a secondary-accent label with an outlined heart. */
+.heart-label {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  background: radial-gradient(circle at 35% 30%, var(--second), var(--second-dark));
+}
+.heart-label :deep(svg) {
+  width: 42%;
+  height: 42%;
+  transform: translateY(-18%);
+}
+</style>

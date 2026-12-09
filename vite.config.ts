@@ -1,0 +1,87 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath, URL } from "node:url";
+import { defineConfig, lazyPlugins, loadEnv, type Plugin } from "vite-plus";
+import vue from "@vitejs/plugin-vue";
+import svgLoader from "vite-svg-loader";
+
+/**
+ * Emits sw.js (src/pwa/sw.js) with this build's version and the list of files to
+ * precache: everything Vite outputs plus the public folder.
+ */
+function serviceWorker(): Plugin {
+  return {
+    name: "melomane-service-worker",
+    apply: "build",
+    generateBundle(_, bundle) {
+      const files = new Set(["index.html", ...Object.keys(bundle), ...readdirSync("public")]);
+      const precache = [...files].filter((f) => !f.endsWith(".map")).sort();
+      const source = readFileSync(
+        fileURLToPath(new URL("./src/pwa/sw.js", import.meta.url)),
+        "utf8",
+      );
+      this.emitFile({
+        type: "asset",
+        fileName: "sw.js",
+        source:
+          `self.VERSION = ${Date.now()};\n` +
+          `self.PRECACHE = ${JSON.stringify(precache)};\n` +
+          source,
+      });
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => {
+  // Optional: proxy `/rest/` to a Navidrome server in dev, to test a same-origin setup with an
+  // empty server field. Not needed normally: Navidrome allows cross-origin requests.
+  const { NAVIDROME_URL } = loadEnv(mode, process.cwd(), "NAVIDROME_");
+
+  return {
+    fmt: {},
+    lint: {
+      jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
+      rules: { "vite-plus/prefer-vite-plus-imports": "error" },
+      options: { typeAware: true, typeCheck: true },
+    },
+    test: {
+      include: ["src/**/*.test.ts"],
+      passWithNoTests: true,
+    },
+    plugins: lazyPlugins(() => [
+      vue(),
+      serviceWorker(),
+      svgLoader({
+        // Bare `*.svg` imports resolve to a URL (matching the `vite/client` types).
+        // Use `?component` for an inline Vue component, `?raw` for the markup string,
+        // and `?skipsvgo` for an unoptimized component.
+        defaultImport: "url",
+        svgoConfig: {
+          multipass: true,
+          plugins: [
+            {
+              name: "preset-default",
+              params: {
+                overrides: {
+                  // Keep viewBox so icons scale with CSS width/height.
+                  removeViewBox: false,
+                },
+              },
+            },
+            // Avoid id collisions (gradients, clipPaths, masks) when several inline SVGs share a page.
+            "prefixIds",
+          ],
+        },
+      }),
+    ]),
+    resolve: {
+      alias: {
+        "@": fileURLToPath(new URL("./src", import.meta.url)),
+      },
+    },
+    server: {
+      proxy: NAVIDROME_URL
+        ? { "/rest/": { target: NAVIDROME_URL, changeOrigin: true, secure: true } }
+        : undefined,
+    },
+  };
+});

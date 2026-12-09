@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vite-plus/test";
+import {
+  crossesDetent,
+  DETENTS,
+  detentVoice,
+  isKeyKind,
+  KEY_PITCH,
+  keyVoice,
+  NOISE_VARIANTS,
+  snapVoice,
+  toggleVoice,
+  type Voice,
+} from "./voices";
+
+/** A random source that always returns r. */
+const fixed = (r: number) => () => r;
+
+describe("crossesDetent", () => {
+  it("is false within a detent", () => {
+    expect(crossesDetent(0.5, 0.5 + 0.4 / DETENTS)).toBe(false);
+  });
+  it("is true passing into the next, either way", () => {
+    expect(crossesDetent(0.5, 0.5 + 1 / DETENTS)).toBe(true);
+    expect(crossesDetent(0.5, 0.5 - 1 / DETENTS)).toBe(true);
+  });
+  it("clicks on every wheel and arrow-key step (0.05)", () => {
+    for (let v = 0; v <= 0.95; v += 0.05) expect(crossesDetent(v, v + 0.05)).toBe(true);
+  });
+});
+
+describe("variation", () => {
+  const all = (r: number): Voice[] => [
+    detentVoice(0.5, fixed(r)),
+    toggleVoice(true, fixed(r)),
+    snapVoice(1, fixed(r)),
+    keyVoice("standard", fixed(r)),
+  ];
+  it("stays within a few percent of the recipe", () => {
+    const [lo, mid, hi] = [all(0), all(0.5), all(0.999999)];
+    for (let i = 0; i < mid.length; i++) {
+      expect(lo[i]!.gain / mid[i]!.gain).toBeCloseTo(0.88);
+    }
+    // Clicks with their own pitch and envelope (the key's pitch varies a little more).
+    for (let i = 0; i < 3; i++) {
+      expect(lo[i]!.freq / mid[i]!.freq).toBeCloseTo(0.96);
+      expect(hi[i]!.freq / mid[i]!.freq).toBeCloseTo(1.04);
+      expect(hi[i]!.decay! / mid[i]!.decay!).toBeCloseTo(1.1);
+    }
+  });
+  it("picks a valid noise burst", () => {
+    for (const r of [0, 0.3, 0.999999]) {
+      for (const v of all(r)) {
+        expect(v.noise).toBeGreaterThanOrEqual(0);
+        expect(v.noise).toBeLessThan(NOISE_VARIANTS);
+      }
+    }
+  });
+  it("differs from click to click by default", () => {
+    const freqs = new Set(Array.from({ length: 20 }, () => detentVoice(0.5).freq));
+    expect(freqs.size).toBeGreaterThan(1);
+  });
+});
+
+describe("voices", () => {
+  it("pitch a detent up along the knob's travel", () => {
+    expect(detentVoice(1, fixed(0.5)).freq).toBeGreaterThan(detentVoice(0, fixed(0.5)).freq);
+  });
+  it("snap toggles like the MOD switch's outer stops, higher on than off", () => {
+    expect(toggleVoice(true, fixed(0.5))).toEqual(snapVoice(1.2, fixed(0.5)));
+    expect(toggleVoice(false, fixed(0.5))).toEqual(snapVoice(0.9, fixed(0.5)));
+  });
+  it("snap at the given pitch", () => {
+    expect(snapVoice(1.1, fixed(0.5)).freq).toBeCloseTo(snapVoice(1, fixed(0.5)).freq * 1.1);
+  });
+  it("key: a thock, accent lower than standard, transport lower still", () => {
+    const key = (k: keyof typeof KEY_PITCH) => keyVoice(k, fixed(0.5));
+    const std = key("standard");
+    expect(std.burst).toBe("key");
+    expect(std.decay).toBeUndefined();
+    expect(std.thud!.from).toBeGreaterThan(std.thud!.to);
+    expect(key("accent").thud!.from).toBeLessThan(std.thud!.from);
+    expect(key("transport").thud!.from).toBeLessThan(key("accent").thud!.from);
+    expect(key("transport").freq / std.freq).toBeCloseTo(KEY_PITCH.transport);
+  });
+  it("key kinds come from data-sfx, nothing else", () => {
+    for (const k of ["standard", "accent", "transport"]) expect(isKeyKind(k)).toBe(true);
+    for (const v of ["off", undefined, "", "toString"]) expect(isKeyKind(v)).toBe(false);
+  });
+  it("decay before going silent, so clicks don't smear", () => {
+    for (const v of [detentVoice(0.5), toggleVoice(true), snapVoice()]) {
+      expect(v.decay).toBeLessThan(0.03);
+    }
+    expect(keyVoice().thud!.decay).toBeLessThan(0.1);
+  });
+});

@@ -1,0 +1,10 @@
+docs
+node_modules
+dist
+*.tsbuildinfo
+.DS_Store
+.vite
+.env
+.env.local
+.env.staging
+.env.production
