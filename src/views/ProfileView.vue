@@ -25,6 +25,7 @@ import { REPLAY_GAIN_MODES } from "@/audio/replaygain";
 import { HAPTIC_LEVELS, hapticsSupported } from "@/feedback/haptics";
 import { useSettings } from "@/stores/settings";
 import { resetTheme, setTheme, useTheme } from "@/stores/theme";
+import { release } from "@/release";
 import { toast } from "@/stores/toast";
 import {
   ACCENTS,
@@ -625,6 +626,14 @@ async function signOut() {
               </dd>
             </template>
           </template>
+        </dl>
+      </div>
+
+      <div class="sub">
+        <span class="micro ink">App</span>
+        <dl class="facts">
+          <dt class="micro">Release</dt>
+          <dd>{{ release }}</dd>
         </dl>
       </div>
     </section>

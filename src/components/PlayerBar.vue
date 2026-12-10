@@ -15,6 +15,7 @@ import type { Song } from "@/api";
 import { useRoute, useRouter } from "vue-router";
 import { formatTime } from "@/format";
 import { hasNext, hasPrevious } from "@/queue";
+import { release } from "@/release";
 import { usePlayer } from "@/stores/player";
 import { useSync } from "@/stores/sync";
 import FavoriteSwitch from "./FavoriteSwitch.vue";
@@ -54,7 +55,7 @@ const subtitle = computed(() =>
       <div class="well nameplate">
         <div class="grille"><i v-for="n in 12" :key="n" :class="{ hot: n === 4 }"></i></div>
         <div class="plate">
-          <div class="micro xs">Model</div>
+          <div class="micro xs">Model {{ release }}</div>
           <div class="micro ink ellipsis">melomane · DAP-PWA</div>
         </div>
       </div>

@@ -8,6 +8,19 @@ import svgLoader from "vite-svg-loader";
  * Emits sw.js (src/pwa/sw.js) with this build's version and the list of files to
  * precache: everything Vite outputs plus the public folder.
  */
+/**
+ * The release this build ships, from RELEASE (major.minor, e.g. 1.0; scripts/deploy.sh
+ * moves it on after each deploy). "?" when the file is missing or malformed.
+ */
+function release() {
+  try {
+    const value = readFileSync(new URL("./RELEASE", import.meta.url), "utf8").trim();
+    return /^\d+\.\d+$/.test(value) ? value : "?";
+  } catch {
+    return "?";
+  }
+}
+
 function serviceWorker(): Plugin {
   return {
     name: "melomane-service-worker",
@@ -37,6 +50,9 @@ export default defineConfig(({ mode }) => {
   const { NAVIDROME_URL } = loadEnv(mode, process.cwd(), "NAVIDROME_");
 
   return {
+    define: {
+      __RELEASE__: JSON.stringify(release()),
+    },
     fmt: {},
     lint: {
       jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
