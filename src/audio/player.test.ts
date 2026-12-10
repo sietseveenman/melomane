@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import {
   type AudioLike,
   createPlayer,
+  HANDOFF_LEAD,
   MIN_RATE,
+  PRELOAD_LEAD,
   type Player,
   SPIN_DOWNS,
   SPIN_UPS,
@@ -512,5 +514,321 @@ describe("volume and gain", () => {
     gains.a = 0.25;
     player.refreshGain();
     expect(audio.volume).toBeCloseTo(0.25);
+  });
+});
+
+describe("preloading the next track", () => {
+  let standby: FakeAudio;
+  let release: ReturnType<typeof vi.fn<(url: string) => void>>;
+  const create = (overrides: Partial<Parameters<typeof createPlayer<string>>[0]> = {}) =>
+    createPlayer<string>({
+      audio,
+      standby,
+      src: (t) => `/stream/${t}`,
+      release,
+      info: (t) => ({ title: t.toUpperCase(), duration: 100 }),
+      mediaSession: session as unknown as MediaSession,
+      random: () => 0,
+      ...overrides,
+    });
+  beforeEach(() => {
+    standby = new FakeAudio();
+    release = vi.fn<(url: string) => void>();
+    player = create();
+  });
+
+  /** Play the current track to within the preload lead of its end. */
+  function nearEnd(el = player.element as FakeAudio) {
+    el.setDuration(100);
+    el.setTime(100 - PRELOAD_LEAD + 1);
+  }
+
+  it("loads the next track into the standby element near the end", () => {
+    player.playFrom(album);
+    audio.setDuration(100);
+    audio.setTime(100 - PRELOAD_LEAD - 1);
+    expect(standby.src).toBe("");
+    audio.setTime(100 - PRELOAD_LEAD + 1);
+    expect(standby.src).toBe("/stream/b");
+    expect(standby.paused).toBe(true);
+    expect(player.element).toBe(audio);
+  });
+
+  it("swaps elements when the track ends and plays the next one at once", () => {
+    player.playFrom(album);
+    nearEnd();
+    standby.setDuration(200); // the standby's own events don't reach the state
+    expect(player.state.duration).toBe(100);
+    audio.end();
+    expect(player.element).toBe(standby);
+    expect(standby.paused).toBe(false);
+    expect(standby.src).toBe("/stream/b");
+    expect(audio.src).toBe("");
+    expect(player.state.playing).toBe(true);
+    expect(player.state.queue.index).toBe(1);
+    expect(player.state.duration).toBe(200);
+    expect(session.metadata?.title).toBe("B");
+    expect(release).toHaveBeenCalledWith("/stream/a");
+  });
+
+  describe("handoff before the end", () => {
+    const beforeEnd = (s: number, el = audio) => el.setTime(100 - s);
+
+    it("starts the next track just before the current one ends, with no moment of silence", () => {
+      player.playFrom(album);
+      nearEnd();
+      beforeEnd(HANDOFF_LEAD + 0.1);
+      expect(player.element).toBe(audio);
+      beforeEnd(HANDOFF_LEAD - 0.1);
+      expect(player.element).toBe(standby);
+      expect(standby.paused).toBe(false);
+      expect(audio.paused).toBe(false); // the old tail plays out under the new start
+      expect(audio.src).toBe("/stream/a");
+      expect(player.state.queue.index).toBe(1);
+      expect(player.state.playing).toBe(true);
+      expect(player.state.position).toBe(0);
+      expect(session.metadata?.title).toBe("B");
+    });
+
+    it("ignores the old element's tail, then clears it when it ends", () => {
+      player.playFrom(album);
+      nearEnd();
+      beforeEnd(0.3);
+      audio.setTime(99.9);
+      expect(player.state.position).toBe(0);
+      expect(player.state.duration).toBe(100); // the catalog duration of b
+      audio.end();
+      expect(audio.src).toBe("");
+      expect(release).toHaveBeenCalledWith("/stream/a");
+      expect(player.state.queue.index).toBe(1);
+      expect(player.state.playing).toBe(true);
+      expect(player.element).toBe(standby);
+    });
+
+    it("keeps handing off from one element to the other", () => {
+      player.playFrom(album);
+      nearEnd();
+      beforeEnd(0.3);
+      audio.end();
+      nearEnd(standby);
+      expect(audio.src).toBe("/stream/c");
+      beforeEnd(0.3, standby);
+      expect(player.element).toBe(audio);
+      expect(audio.paused).toBe(false);
+      expect(player.state.queue.index).toBe(2);
+    });
+
+    it("doesn't hand off while paused", () => {
+      player.playFrom(album);
+      nearEnd();
+      player.pause();
+      beforeEnd(0.3);
+      expect(player.element).toBe(audio);
+      expect(player.state.queue.index).toBe(0);
+    });
+
+    it("doesn't hand off to a preload that failed, or for repeat one", () => {
+      player.playFrom(album);
+      nearEnd();
+      standby.fire("error");
+      beforeEnd(0.3);
+      expect(player.element).toBe(audio);
+
+      player.playFrom(album);
+      player.setRepeat("one");
+      nearEnd();
+      beforeEnd(0.3);
+      expect(player.element).toBe(audio);
+      expect(player.state.queue.index).toBe(0);
+    });
+
+    it("doesn't hand off to a preload the queue no longer plays next", () => {
+      player.playFrom(album);
+      nearEnd();
+      player.clearUpcoming();
+      expect(standby.src).toBe("/stream/b"); // dropped at the next check
+      beforeEnd(0.3);
+      expect(player.element).toBe(audio);
+      expect(standby.src).toBe("");
+    });
+  });
+
+  it("follows the new element after a swap and ignores the old one", () => {
+    player.playFrom(album);
+    nearEnd();
+    audio.end();
+    audio.setTime(77);
+    expect(player.state.position).toBe(0);
+    standby.setTime(12);
+    expect(player.state.position).toBe(12);
+    // And the old element preloads the track after that.
+    nearEnd(standby);
+    expect(audio.src).toBe("/stream/c");
+    standby.end();
+    expect(player.element).toBe(audio);
+    expect(player.state.queue.index).toBe(2);
+  });
+
+  it("skipping to the preloaded track swaps too, keeping the paused state", () => {
+    player.playFrom(album);
+    nearEnd();
+    player.pause();
+    player.next();
+    expect(player.element).toBe(standby);
+    expect(standby.src).toBe("/stream/b");
+    expect(standby.paused).toBe(true);
+    expect(audio.src).toBe("");
+  });
+
+  it("drops the preload when another track is chosen", () => {
+    player.playFrom(album);
+    nearEnd();
+    player.jumpTo(2);
+    expect(player.element).toBe(audio);
+    expect(audio.src).toBe("/stream/c");
+    expect(standby.src).toBe("");
+  });
+
+  it("preloads again when the queue changes what's next", () => {
+    player.playFrom(album);
+    nearEnd();
+    expect(standby.src).toBe("/stream/b");
+    player.playNext(["x"]);
+    audio.setTime(90);
+    expect(standby.src).toBe("/stream/x");
+    audio.end();
+    expect(player.element).toBe(standby);
+    expect(player.state.queue.items[player.state.queue.index]!.track).toBe("x");
+  });
+
+  it("doesn't preload for repeat one or at the end of the queue", () => {
+    player.playFrom(album);
+    player.setRepeat("one");
+    nearEnd();
+    expect(standby.src).toBe("");
+    audio.end();
+    expect(player.element).toBe(audio);
+    expect(audio.src).toBe("/stream/a");
+
+    player.setRepeat("off");
+    player.jumpTo(2);
+    nearEnd();
+    expect(standby.src).toBe("");
+    audio.end();
+    expect(player.state.playing).toBe(false);
+  });
+
+  it("a failed preload falls back to loading the usual way", () => {
+    player.playFrom(album);
+    nearEnd();
+    standby.fire("error");
+    expect(player.state.error).toBeUndefined();
+    expect(player.state.playing).toBe(true);
+    audio.end();
+    expect(player.element).toBe(audio);
+    expect(audio.src).toBe("/stream/b");
+    expect(audio.paused).toBe(false);
+  });
+
+  it("plays the reshuffled order it preloaded at the wrap-around", () => {
+    let n = 0;
+    player = create({ random: () => (n++ % 7) / 7 });
+    player.setRepeat("all");
+    player.setShuffle(true);
+    player.playFrom(["a", "b", "c", "d", "e"]);
+    for (let i = 0; i < 4; i++) {
+      nearEnd();
+      (player.element as FakeAudio).end();
+    }
+    nearEnd();
+    const preloaded = (player.element === audio ? standby : audio).src;
+    (player.element as FakeAudio).end();
+    expect(player.state.queue.index).toBe(0);
+    expect(player.element.src).toBe(preloaded);
+    expect(preloaded).toBe(`/stream/${player.state.queue.items[0]!.track}`);
+  });
+
+  it("applies the next track's gain to the element it swaps to", () => {
+    const gains: Record<string, number> = { a: 1, b: 0.5 };
+    player = create({ gain: (t) => gains[t] ?? 1 });
+    player.setVolume(0.8);
+    player.playFrom(album);
+    nearEnd();
+    audio.end();
+    expect(standby.volume).toBeCloseTo(0.4);
+  });
+
+  it("falls back to the element that played when the standby may not start (iOS)", async () => {
+    player.playFrom(album);
+    await flush(); // the first element has played
+    nearEnd();
+    standby.rejectPlay = new DOMException("needs a gesture", "NotAllowedError");
+    audio.end();
+    await flush();
+    expect(player.element).toBe(audio);
+    expect(audio.src).toBe("/stream/b");
+    expect(audio.paused).toBe(false);
+    expect(standby.src).toBe("");
+    expect(player.state.playing).toBe(true);
+    expect(player.state.queue.index).toBe(1);
+    // No more preloading from then on.
+    nearEnd();
+    expect(standby.src).toBe("");
+    audio.end();
+    expect(audio.src).toBe("/stream/c");
+  });
+
+  it("a refused first play still stops, with a standby element", async () => {
+    audio.rejectPlay = new DOMException("blocked", "NotAllowedError");
+    player.playFrom(album);
+    await flush();
+    expect(player.state.playing).toBe(false);
+  });
+
+  describe("with an async src", () => {
+    let resolve: Record<string, (url: string) => void>;
+    beforeEach(() => {
+      resolve = {};
+      player = create({ src: (t) => new Promise<string>((r) => (resolve[t] = r)) });
+      player.playFrom(album);
+      resolve.a!("blob:a");
+    });
+
+    it("swaps once the preloaded src has resolved", async () => {
+      await flush();
+      nearEnd();
+      resolve.b!("blob:b");
+      await flush();
+      expect(standby.src).toBe("blob:b");
+      audio.end();
+      expect(player.element).toBe(standby);
+      expect(standby.paused).toBe(false);
+      expect(release).toHaveBeenCalledWith("blob:a");
+    });
+
+    it("loads the usual way when the preload hasn't resolved by the end", async () => {
+      await flush();
+      nearEnd();
+      const preload = resolve.b!;
+      audio.end();
+      expect(player.element).toBe(audio);
+      preload("blob:early");
+      resolve.b!("blob:b");
+      await flush();
+      expect(audio.src).toBe("blob:b");
+      expect(audio.paused).toBe(false);
+      expect(standby.src).toBe("");
+      expect(release).toHaveBeenCalledWith("blob:early");
+    });
+
+    it("releases a preloaded src that resolves after it was dropped", async () => {
+      await flush();
+      nearEnd();
+      player.jumpTo(2);
+      resolve.b!("blob:b");
+      await flush();
+      expect(standby.src).toBe("");
+      expect(release).toHaveBeenCalledWith("blob:b");
+    });
   });
 });

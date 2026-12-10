@@ -15,53 +15,61 @@ const VOLUME_KEY = "melomane.volume";
 
 const { client } = useSession();
 const { turntable, streamQuality, equaliser, replayGain, mono, balance } = useSettings();
+interface LoadInfo {
+  quality: Quality;
+  offline: boolean;
+}
 /**
- * How the current track was loaded: its quality (settings apply from the next track),
- * and whether it plays from a download on this device.
+ * How the current and the preloaded next track were loaded, by song id: the quality
+ * (settings apply from the next track to load) and whether it plays from a download on
+ * this device.
  */
-const loaded = shallowRef<{ quality: Quality; offline: boolean }>({
-  quality: streamQuality.value,
-  offline: false,
-});
-/** Object URL of the playing download; revoked when the next track loads. */
-let objectUrl: string | undefined;
-let srcToken = 0;
+const loadInfo = shallowRef(new Map<string, LoadInfo>());
+function noteLoad(song: Song, info: LoadInfo) {
+  // Keep only the current track and this one (the next, or the new current).
+  const keep = currentTrack(player.state.queue)?.id;
+  const map = new Map([...loadInfo.value].filter(([id]) => id === keep));
+  map.set(song.id, info);
+  loadInfo.value = map;
+}
+
+/** Object URLs of stored downloads given to the player; revoked once released. */
+const objectUrls = new Set<string>();
 
 function stream(song: Song) {
-  loaded.value = { quality: streamQuality.value, offline: false };
+  noteLoad(song, { quality: streamQuality.value, offline: false });
   return client.value!.streamUrl(song.id, requestParams(streamQuality.value));
 }
 
 /** A stored download when there is one, else a stream. */
 function src(song: Song): string | Promise<string> {
-  if (objectUrl) URL.revokeObjectURL(objectUrl);
-  objectUrl = undefined;
-  const token = ++srcToken;
   const record = storedSong(song.id);
   if (!record) return stream(song);
-  loaded.value = { quality: record.quality, offline: true };
+  noteLoad(song, { quality: record.quality, offline: true });
   return localUrl(song.id).then((url) => {
-    if (token !== srcToken) {
-      // Another track loaded meanwhile; the player ignores this one.
-      if (url) URL.revokeObjectURL(url);
-      return url ?? "";
-    }
     if (!url) return stream(song); // the file went missing: stream instead
-    objectUrl = url;
+    objectUrls.add(url);
     return url;
   });
 }
 
-const audio = new Audio();
-audio.volume = Number(localStorage.getItem(VOLUME_KEY) ?? 1);
-// Let the pitch bend with the speed, so the turntable ramp sounds like a record.
-audio.preservesPitch = false;
-// CORS mode (Navidrome sends the headers), so the now-playing scope can read the audio
-// (src/audio/analyser.ts).
-audio.crossOrigin = "anonymous";
+function release(url: string) {
+  if (objectUrls.delete(url)) URL.revokeObjectURL(url);
+}
 
-// EQ, mono and balance route the element through Web Audio only once one is in use
-// (src/audio/equaliser.ts); from then on it stays routed, neutral when set back.
+/** Two elements: the standby one preloads the next track (src/audio/player.ts). */
+const elements = [new Audio(), new Audio()] as const;
+for (const audio of elements) {
+  // Let the pitch bend with the speed, so the turntable ramp sounds like a record.
+  audio.preservesPitch = false;
+  // CORS mode (Navidrome sends the headers), so the now-playing scope can read the
+  // audio (src/audio/analyser.ts).
+  audio.crossOrigin = "anonymous";
+}
+elements[0].volume = Number(localStorage.getItem(VOLUME_KEY) ?? 1);
+
+// EQ, mono and balance route the elements through Web Audio only once one is in use
+// (src/audio/equaliser.ts); from then on they stay routed, neutral when set back.
 let chain: SoundChain | undefined;
 watch(
   () => ({
@@ -71,15 +79,17 @@ watch(
   }),
   (sound) => {
     if (!chain && isNeutral(sound)) return;
-    chain ??= routeSound(audio);
+    chain ??= routeSound(elements);
     chain?.set(sound);
   },
   { immediate: true },
 );
 
 const player = createPlayer<Song>({
-  audio,
+  audio: elements[0],
+  standby: elements[1],
   src,
+  release,
   info: (song) => ({
     title: song.title,
     artist: song.artist,
@@ -108,7 +118,10 @@ const current = computed(() => currentTrack(state.value.queue));
 /** What's playing, e.g. "FLAC 16/44.1 → Opus 128" or "Offline · FLAC 24/96". */
 const quality = computed(() => {
   if (!current.value) return "";
-  const { quality, offline } = loaded.value;
+  const { quality, offline } = loadInfo.value.get(current.value.id) ?? {
+    quality: streamQuality.value,
+    offline: false,
+  };
   const what = describePlayback(current.value, quality);
   return offline ? ["Offline", what].filter(Boolean).join(" · ") : what;
 });
@@ -118,7 +131,7 @@ const progress = computed(() =>
 
 /** An analyser on the playing audio, for the now-playing scope; close it when done. */
 export function tapPlayback() {
-  return tapAudio(audio);
+  return tapAudio(() => elements.find((el) => el === player.element) ?? elements[0]);
 }
 
 export function usePlayer() {

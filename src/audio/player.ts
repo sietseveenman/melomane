@@ -1,6 +1,14 @@
-// Player engine: drives one audio element from the queue
-// model and wires up Media Session (lock screen, media keys). Framework-agnostic: the
-// Vue store subscribes to state snapshots.
+// Player engine: drives the audio element from the queue model and wires up Media
+// Session (lock screen, media keys). Framework-agnostic: the Vue store subscribes to
+// state snapshots.
+//
+// With a second (standby) element, the next track loads there while the current one
+// nears its end, and starts just before the current one ends (HANDOFF_LEAD), while the
+// old track plays out its last moment. Some element is playing at all times: on Android,
+// Chrome stops its media foreground service as soon as nothing plays, can't start it
+// again from the background, and Android then mutes Chrome's audio. The next track would
+// play on silently (its position moving) until the app was opened again. A track that
+// ends before the handoff (no preload in time) still swaps or loads from "ended".
 
 import * as Q from "@/queue";
 
@@ -30,12 +38,19 @@ export interface TrackInfo {
 
 export interface PlayerOptions<T> {
   audio: AudioLike;
-  /** Stream URL for a track. */
+  /**
+   * A second element to load the next track into ahead of time (see the top of this
+   * file). Without it, the next track loads when the current one ends.
+   */
+  standby?: AudioLike;
   /**
    * Media URL for a track. May be a promise (e.g. an object URL for a stored download):
-   * playback starts once it resolves. A rejected promise counts as a load error.
+   * playback starts once it resolves. A rejected promise counts as a load error. Called
+   * for the next track too, ahead of time.
    */
   src(track: T): string | Promise<string>;
+  /** A URL from `src` is no longer used by any element (e.g. to revoke an object URL). */
+  release?(url: string): void;
   info(track: T): TrackInfo;
   /** Omit (or pass undefined) where Media Session isn't available. */
   mediaSession?: MediaSession;
@@ -70,6 +85,19 @@ export interface PlayerState<T> {
 
 /** Restart the track instead of going back when further in than this (seconds). */
 export const RESTART_THRESHOLD = 3;
+/**
+ * Start loading the next track this long before the current one ends (seconds): late
+ * enough not to compete with the current track's own buffering, early enough to have
+ * the start of the next one by the end, even on a slow connection.
+ */
+export const PRELOAD_LEAD = 30;
+/**
+ * Start the preloaded next track this long before the current one ends (seconds), so
+ * playback never stops between tracks (see the top of this file). The check runs on
+ * "timeupdate", every 250 ms or so, so the overlap is 0.25 to 0.5 s of the old track's
+ * tail, usually its fade or silence.
+ */
+export const HANDOFF_LEAD = 0.5;
 
 /** One turntable ramp: time from a stop to full speed (or back), and its curve. */
 export interface Ramp {
@@ -101,8 +129,12 @@ const RAMP_TICK_MS = 16;
 export type Player<T> = ReturnType<typeof createPlayer<T>>;
 
 export function createPlayer<T>(options: PlayerOptions<T>) {
-  const { audio, mediaSession, random = Math.random } = options;
+  const { mediaSession, random = Math.random } = options;
+  /** The element playing the current track; swaps with `standby` at a track change. */
+  let audio = options.audio;
+  let standby = options.standby;
   audio.preload = "auto";
+  if (standby) standby.preload = "auto";
 
   let state: PlayerState<T> = {
     queue: Q.emptyQueue<T>(),
@@ -118,6 +150,21 @@ export function createPlayer<T>(options: PlayerOptions<T>) {
   let loadedKey: number | undefined;
   /** The current track's src is still resolving (an async `src`). */
   let srcPending = false;
+  /**
+   * The queue after the current track ends, worked out ahead (see prepare) from the
+   * queue in `from`. Kept so a reshuffle at the wrap-around isn't rolled again at the end.
+   */
+  let upNext: { from: Q.QueueState<T>; after: Q.QueueState<T> | undefined } | undefined;
+  /** Key of the queue item loaded (or loading) into the standby element. */
+  let standbyKey: number | undefined;
+  /** Its src is still resolving. */
+  let standbyPending = false;
+  /** It failed to load; the track then loads the usual way when its turn comes. */
+  let standbyFailed = false;
+  /** Set during a handoff: the old element plays out its tail instead of stopping. */
+  let handingOff = false;
+  /** Elements whose play() has succeeded at least once. */
+  const started = new Set<AudioLike>();
   const listeners = new Set<(s: PlayerState<T>) => void>();
 
   /**
@@ -213,30 +260,67 @@ export function createPlayer<T>(options: PlayerOptions<T>) {
     else if (autoplay || (changed && state.playing)) play();
   }
 
+  function setSrc(el: AudioLike, url: string) {
+    const old = el.src;
+    el.src = url;
+    if (old && old !== url) options.release?.(old);
+  }
+
+  function clearSrc(el: AudioLike) {
+    const old = el.src;
+    el.pause();
+    el.removeAttribute("src");
+    el.load();
+    if (old) options.release?.(old);
+  }
+
   function load(item: Q.QueueItem<T> | undefined) {
     stopRamp();
     loadedKey = item?.key;
     if (!item) {
       srcPending = false;
-      audio.pause();
-      audio.removeAttribute("src");
-      audio.load();
+      clearStandby();
+      clearSrc(audio);
       set({ position: 0, duration: 0, buffering: false, error: undefined });
       return;
     }
+    if (standby && item.key === standbyKey && !standbyPending && !standbyFailed) {
+      // Preloaded: swap the elements. setQueue starts it when playing. At a handoff the
+      // old element plays to its end and is cleared then (see the "ended" listener).
+      const old = audio;
+      audio = standby;
+      standby = old;
+      standbyKey = undefined;
+      srcPending = false;
+      if (!handingOff) clearSrc(old);
+      applyVolume();
+      const info = options.info(item.track);
+      set({
+        position: audio.currentTime,
+        duration: Number.isFinite(audio.duration) ? audio.duration : (info.duration ?? 0),
+        buffering: false,
+        error: undefined,
+      });
+      updatePositionState();
+      return;
+    }
+    clearStandby();
     applyVolume();
     const src = options.src(item.track);
     if (typeof src === "string") {
       srcPending = false;
-      audio.src = src;
+      setSrc(audio, src);
     } else {
       srcPending = true;
       const key = item.key;
       src.then(
         (url) => {
-          if (loadedKey !== key) return; // another track was loaded meanwhile
+          if (loadedKey !== key) {
+            options.release?.(url); // another track was loaded meanwhile
+            return;
+          }
           srcPending = false;
-          audio.src = url;
+          setSrc(audio, url);
           if (state.playing) startAudio();
         },
         () => {
@@ -253,19 +337,114 @@ export function createPlayer<T>(options: PlayerOptions<T>) {
     });
   }
 
-  /** `spin`: a play press by the user, which spins up when the turntable is on. */
+  /** The queue once the current track ends; undefined to stop. */
+  function afterEnd() {
+    return upNext?.from === state.queue ? upNext.after : Q.next(state.queue, "ended", random);
+  }
+
+  /** Load the track after the current one into the standby element, if not already. */
+  function prepare() {
+    if (!standby) return;
+    const after = afterEnd();
+    upNext = { from: state.queue, after };
+    const item = after && Q.currentItem(after);
+    // Nothing next, or the same item again (repeat one): the current element replays it.
+    if (!item || item.key === loadedKey) return clearStandby();
+    if (item.key === standbyKey) return;
+    clearStandby();
+    standbyKey = item.key;
+    const src = options.src(item.track);
+    if (typeof src === "string") {
+      setSrc(standby, src);
+      return;
+    }
+    standbyPending = true;
+    const key = item.key;
+    src.then(
+      (url) => {
+        if (standbyKey !== key || !standbyPending || !standby) {
+          options.release?.(url); // replaced meanwhile
+          return;
+        }
+        standbyPending = false;
+        setSrc(standby, url);
+      },
+      () => {
+        if (standbyKey !== key) return;
+        standbyPending = false;
+        standbyFailed = true;
+      },
+    );
+  }
+
+  function clearStandby() {
+    if (!standby) return;
+    standbyKey = undefined;
+    standbyPending = false;
+    standbyFailed = false;
+    if (standby.src) clearSrc(standby);
+  }
+
+  /** Prepare the next track once the current one is within PRELOAD_LEAD of its end. */
+  function maybePrepare() {
+    if (!standby || srcPending || !state.duration || upNext?.from === state.queue) return;
+    if (state.duration - state.position <= PRELOAD_LEAD) prepare();
+  }
+
+  /** Start the preloaded next track once the current one is within HANDOFF_LEAD of its end. */
+  function maybeHandOff() {
+    if (!standby || standbyKey === undefined || standbyPending || standbyFailed) return;
+    if (!state.playing || audio.paused || ramp !== undefined) return;
+    if (!Number.isFinite(audio.duration)) return;
+    if (audio.duration - audio.currentTime > HANDOFF_LEAD) return;
+    const after = afterEnd();
+    if (!after || Q.currentItem(after)?.key !== standbyKey) return;
+    handingOff = true;
+    try {
+      setQueue(after, true);
+    } finally {
+      handingOff = false;
+    }
+  }
+
   /** Start the audio element; waits for a pending src (see load). */
   function startAudio() {
     if (srcPending) return;
-    audio.play().catch((e: unknown) => {
-      // AbortError: a newer load() or pause() interrupted this play(); not a failure.
-      if (e instanceof DOMException && e.name === "AbortError") return;
-      // NotAllowedError: autoplay blocked until the user interacts with the page.
-      stopRamp();
-      set({ playing: false, buffering: false });
-    });
+    const el = audio;
+    el.play().then(
+      () => started.add(el),
+      (e: unknown) => {
+        // AbortError: a newer load() or pause() interrupted this play(); not a failure.
+        if (e instanceof DOMException && e.name === "AbortError") return;
+        if (e instanceof DOMException && e.name === "NotAllowedError" && fallBack(el)) return;
+        // NotAllowedError: autoplay blocked until the user interacts with the page.
+        stopRamp();
+        set({ playing: false, buffering: false });
+      },
+    );
   }
 
+  /**
+   * A browser that wants a user gesture for each element (iOS Safari) can refuse to start
+   * the standby element after a swap. Swap back to the element it allowed, load the track
+   * there the usual way, and stop preloading. False when that doesn't apply.
+   */
+  function fallBack(refused: AudioLike) {
+    const item = Q.currentItem(state.queue);
+    if (refused !== audio || started.has(refused) || !standby || !started.has(standby)) {
+      return false;
+    }
+    if (!item || item.key !== loadedKey) return false;
+    audio = standby;
+    standby = undefined;
+    clearSrc(refused);
+    loadedKey = undefined;
+    load(item);
+    if (state.playing) startAudio();
+    return true;
+  }
+
+  /** `spin`: a play press by the user, which spins up when the turntable is on. */
   function play(spin = false) {
     if (!Q.currentItem(state.queue)) return;
     if (spin && turntable()) {
@@ -321,7 +500,7 @@ export function createPlayer<T>(options: PlayerOptions<T>) {
   }
 
   function onEnded() {
-    const after = Q.next(state.queue, "ended", random);
+    const after = afterEnd();
     if (!after) {
       // End of queue with repeat off: stop, rewound to the start of the last track.
       pause();
@@ -335,16 +514,27 @@ export function createPlayer<T>(options: PlayerOptions<T>) {
       play();
       return;
     }
+    // Swaps in the preloaded element when there is one, and plays it right away.
     setQueue(after, true);
   }
 
   // Audio element events. Only "ended" and "error" change the queue; the rest mirror
   // the element into state, including pauses that come from outside (e.g. the OS
-  // pausing when headphones are unplugged).
-  const on = (type: string, fn: () => void) => audio.addEventListener(type, fn);
+  // pausing when headphones are unplugged). Events of the standby element are ignored,
+  // except for a failed preload.
+  const elements = [audio, standby].filter((el) => el !== undefined);
+  const on = (type: string, fn: () => void) => {
+    for (const el of elements) {
+      el.addEventListener(type, () => {
+        if (el === audio) fn();
+      });
+    }
+  };
   on("timeupdate", () => {
     set({ position: audio.currentTime });
     updatePositionState();
+    maybePrepare();
+    maybeHandOff();
   });
   on("durationchange", () => {
     if (Number.isFinite(audio.duration)) set({ duration: audio.duration });
@@ -365,6 +555,15 @@ export function createPlayer<T>(options: PlayerOptions<T>) {
     if (loadedKey === undefined) return; // from clearing src
     set({ playing: false, buffering: false, error: "This track can't be played." });
   });
+  for (const el of elements) {
+    // The old element after a handoff: its tail has played out.
+    el.addEventListener("ended", () => {
+      if (el === standby && standbyKey === undefined && el.src) clearSrc(el);
+    });
+    el.addEventListener("error", () => {
+      if (el === standby && standbyKey !== undefined && !standbyPending) standbyFailed = true;
+    });
+  }
 
   function isAtEnd() {
     return Number.isFinite(audio.duration) && audio.currentTime >= audio.duration - 0.25;
@@ -423,6 +622,10 @@ export function createPlayer<T>(options: PlayerOptions<T>) {
   return {
     get state() {
       return state;
+    },
+    /** The element playing the current track; changes when the elements swap. */
+    get element() {
+      return audio;
     },
     subscribe(listener: (s: PlayerState<T>) => void): () => void {
       listeners.add(listener);

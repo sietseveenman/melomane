@@ -1,5 +1,6 @@
 // Sound shaping on the playing <audio>: an 8-band equaliser, mono and balance. Unlike the
-// scope's tap (analyser.ts) this has to route the element itself through Web Audio
+// scope's tap (analyser.ts) this has to route the elements themselves (the playing one and
+// the standby that preloads the next track, src/audio/player.ts) through Web Audio
 // (createMediaElementSource), which can't be undone and ties playback to an AudioContext
 // that mobile browsers may suspend in the background. So it routes lazily: only once
 // something is in use (EQ on and off flat, mono, or off-centre balance;
@@ -77,12 +78,15 @@ export interface SoundChain {
   set(sound: Sound): void;
 }
 
-/** Routes the element through the chain. Undefined where Web Audio is missing. */
-export function routeSound(audio: HTMLMediaElement): SoundChain | undefined {
+/**
+ * Routes the elements through one chain; only one plays at a time. Undefined where Web
+ * Audio is missing.
+ */
+export function routeSound(elements: readonly HTMLMediaElement[]): SoundChain | undefined {
   if (typeof AudioContext === "undefined") return;
   const ctx = new AudioContext();
-  const source = ctx.createMediaElementSource(audio);
   const pre = ctx.createGain();
+  for (const el of elements) ctx.createMediaElementSource(el).connect(pre);
   const filters = EQ_BANDS.map((hz, i) => {
     const f = ctx.createBiquadFilter();
     f.type = i === 0 ? "lowshelf" : i === EQ_BANDS.length - 1 ? "highshelf" : "peaking";
@@ -95,16 +99,16 @@ export function routeSound(audio: HTMLMediaElement): SoundChain | undefined {
   mono.channelCountMode = "explicit";
   mono.channelCount = 2;
   const pan = ctx.createStereoPanner();
-  const chain: AudioNode[] = [source, pre, ...filters, mono, pan, ctx.destination];
+  const chain: AudioNode[] = [pre, ...filters, mono, pan, ctx.destination];
   chain.slice(1).forEach((node, i) => chain[i]!.connect(node));
 
-  // The routed element is silent while the context isn't running: created outside a
+  // The routed elements are silent while the context isn't running: created outside a
   // gesture it starts suspended, and phones suspend it in the background. Resume on play
   // and on any gesture.
   const resume = () => {
     if (ctx.state !== "running") void ctx.resume().catch(() => {});
   };
-  audio.addEventListener("play", resume);
+  for (const el of elements) el.addEventListener("play", resume);
   for (const type of ["pointerdown", "keydown"]) {
     document.addEventListener(type, resume, { capture: true, passive: true });
   }

@@ -1,5 +1,7 @@
 // Taps the playing <audio> for the now-playing scope without rerouting its sound: a
-// captureStream() copy feeds an AnalyserNode that leads nowhere. Routing the element
+// captureStream() copy feeds an AnalyserNode that leads nowhere. The player swaps between
+// two elements at track changes (src/audio/player.ts), so the tap follows whichever one
+// is playing. Routing the element
 // itself through Web Audio (createMediaElementSource) is permanent and ties playback to
 // an AudioContext, which mobile browsers suspend in the background. Browsers without
 // captureStream (Safari) get no tap; the scope then simulates a signal.
@@ -20,15 +22,26 @@ export interface AudioTap {
   close(): void;
 }
 
-export function tapAudio(audio: HTMLMediaElement, fftSize = 2048): AudioTap | undefined {
-  const el = audio as Capturable;
-  if (typeof el.captureStream !== "function" || typeof AudioContext === "undefined") return;
-  let stream: MediaStream;
-  try {
-    stream = el.captureStream();
-  } catch {
+export function tapAudio(playing: () => HTMLMediaElement, fftSize = 2048): AudioTap | undefined {
+  if (
+    typeof (playing() as Capturable).captureStream !== "function" ||
+    typeof AudioContext === "undefined"
+  )
     return;
+  /** One capture per element, made when it first plays while tapped. */
+  const streams = new Map<HTMLMediaElement, MediaStream | undefined>();
+  function streamOf(el: HTMLMediaElement) {
+    if (!streams.has(el)) {
+      try {
+        streams.set(el, (el as Capturable).captureStream!());
+      } catch {
+        streams.set(el, undefined);
+      }
+    }
+    return streams.get(el);
   }
+  if (!streamOf(playing())) return;
+
   const ctx = new AudioContext();
   const analyser = ctx.createAnalyser();
   analyser.fftSize = fftSize;
@@ -36,12 +49,13 @@ export function tapAudio(audio: HTMLMediaElement, fftSize = 2048): AudioTap | un
   const freq = new Uint8Array(analyser.frequencyBinCount);
   const time = new Uint8Array(fftSize);
 
-  // A new src ends the captured track and adds another: follow the live one.
+  // A new src ends the captured track and adds another; a swap moves to the other
+  // element's capture: follow the live one.
   let source: MediaStreamAudioSourceNode | undefined;
   let trackId = "";
   function follow() {
-    const track = stream
-      .getAudioTracks()
+    const track = streamOf(playing())
+      ?.getAudioTracks()
       .filter((t) => t.readyState === "live")
       .at(-1);
     if (!track || track.id === trackId) return;
@@ -65,7 +79,7 @@ export function tapAudio(audio: HTMLMediaElement, fftSize = 2048): AudioTap | un
     },
     close() {
       source?.disconnect();
-      for (const t of stream.getTracks()) t.stop();
+      for (const stream of streams.values()) for (const t of stream?.getTracks() ?? []) t.stop();
       void ctx.close().catch(() => {});
     },
   };
