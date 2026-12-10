@@ -6,6 +6,8 @@ import { useRouter } from "vue-router";
 import Cover from "@/components/Cover.vue";
 import Icon from "@/components/Icon.vue";
 import Knob from "@/components/Knob.vue";
+import Scope from "@/components/now/Scope.vue";
+import Slider from "@/components/Slider.vue";
 import StopSwitch from "@/components/StopSwitch.vue";
 import { feedback } from "@/feedback";
 import { SOUND_LEVEL_NAMES } from "@/feedback/levels";
@@ -132,8 +134,19 @@ const theme = useTheme();
 const tones = Object.keys(TONES) as (keyof typeof TONES)[];
 const accents = Object.keys(ACCENTS) as (keyof typeof ACCENTS)[];
 const pots = Object.keys(KNOBS) as (keyof typeof KNOBS)[];
-/** The knob colour module's preview pot: turnable, but it sets nothing. */
+/** The preview module's pot: turnable, but it sets nothing. */
 const potPreview = ref(0.62);
+/** The preview module's other controls: they move, but set nothing either. */
+const PREVIEW_SEG = ["Bars", "Wave", "Meter"];
+const previewSeg = ref("Bars");
+const previewSlider = ref(0.4);
+const previewSwitch = ref(true);
+const previewAlt = ref(true);
+const PREVIEW_STOPS = ["off", "low", "high"].map((v) => ({
+  value: v,
+  label: v,
+}));
+const previewStop = ref("low");
 /** v-model for a theme knob: 0..1 in, the key's range out. */
 const knob = (key: NumberKey) =>
   computed({
@@ -332,12 +345,6 @@ async function signOut() {
               <span class="micro">{{ a }}</span>
             </button>
           </div>
-          <div class="well preview" aria-hidden="true">
-            <span class="pill hero sm"><Icon name="play" :size="12" /> Play</span>
-            <span class="switch is-on"></span>
-            <span class="led on"></span>
-            <span class="micro">Preview</span>
-          </div>
         </div>
 
         <div class="module">
@@ -358,11 +365,6 @@ async function signOut() {
               <span class="chip" :style="{ background: SWATCHES.accent[a] }"></span>
               <span class="micro">{{ a }}</span>
             </button>
-          </div>
-          <div class="well preview" aria-hidden="true">
-            <span class="switch alt is-on"></span>
-            <span class="hair fill-preview" style="--v: 1"><i></i></span>
-            <span class="micro">Preview</span>
           </div>
         </div>
 
@@ -425,9 +427,94 @@ async function signOut() {
               <span class="micro">{{ k }}</span>
             </button>
           </div>
-          <div class="well preview knob-preview">
-            <Knob v-model="potPreview" label="Knob preview" />
-            <span class="micro">Preview</span>
+        </div>
+
+        <div class="module">
+          <div class="mod-head">
+            <span class="micro">06 // Preview</span
+            ><span class="micro">Display · keys · fills</span>
+          </div>
+          <Scope demo minimal class="preview-scope" />
+          <div class="preview-keys">
+            <button class="tile">
+              <span class="disc"><Icon name="prev" :size="17" /></span
+              ><span class="micro">Prev</span>
+            </button>
+            <button class="tile hero">
+              <span class="disc"><Icon name="play" :size="20" /></span
+              ><span class="micro">Play</span>
+            </button>
+            <button class="tile">
+              <span class="disc"><Icon name="next" :size="17" /></span
+              ><span class="micro">Next</span>
+            </button>
+            <div class="preview-knob">
+              <Knob v-model="potPreview" label="Knob preview" />
+            </div>
+          </div>
+          <div class="chips">
+            <button class="pill sm hero">Hero</button>
+            <button class="pill sm second">Second</button>
+            <button class="pill sm">Plain</button>
+            <button class="pill sm is-on">Pressed</button>
+            <button class="pill sm mono">Mono</button>
+            <button class="pill sm" disabled>Disabled</button>
+          </div>
+          <div
+            class="seg preview-seg"
+            role="radiogroup"
+            aria-label="Segmented preview"
+            :style="{ '--i': PREVIEW_SEG.indexOf(previewSeg) }"
+          >
+            <i class="puck"></i>
+            <button
+              v-for="o in PREVIEW_SEG"
+              :key="o"
+              role="radio"
+              :aria-checked="previewSeg === o"
+              :class="{ 'is-on': previewSeg === o }"
+              @click="previewSeg = o"
+            >
+              {{ o }}
+            </button>
+          </div>
+          <div class="well preview-slider">
+            <Slider
+              label="Slider preview"
+              :value="previewSlider"
+              @input="previewSlider = $event"
+              @change="previewSlider = $event"
+            />
+          </div>
+          <div class="well preview" aria-hidden="true">
+            <span class="led" :class="{ on: previewSwitch }"></span>
+            <div class="preview-toggles">
+              <input
+                v-model="previewSwitch"
+                type="checkbox"
+                role="switch"
+                class="switch"
+                :class="{ 'is-on': previewSwitch }"
+                aria-label="Switch preview"
+                @change="feedback.toggle(previewSwitch)"
+              />
+              <input
+                v-model="previewAlt"
+                type="checkbox"
+                role="switch"
+                class="switch alt"
+                :class="{ 'is-on': previewAlt }"
+                aria-label="Second accent switch preview"
+                @change="feedback.toggle(previewAlt)"
+              />
+              <StopSwitch
+                v-model="previewStop"
+                label="Multistep switch preview"
+                bare
+                :options="PREVIEW_STOPS"
+                :on="previewStop !== 'off'"
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -747,12 +834,50 @@ async function signOut() {
   gap: 12px;
   flex-wrap: wrap;
 }
-.knob-preview {
-  justify-content: space-between;
-  padding-bottom: 18px;
+.preview .led {
+  margin-inline: 5px;
 }
-.preview .switch {
-  pointer-events: none;
+/* Preview controls: they work, but change nothing. */
+.preview-keys {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-block: 6px;
+}
+.preview-keys .tile {
+  padding: 10px 4px;
+  gap: 6px;
+}
+.preview-knob {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.preview-toggles {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.preview-toggles .switch {
+  appearance: none;
+  margin: 0;
+  cursor: pointer;
+}
+.preview-toggles .switch:focus-visible {
+  outline: 2px solid var(--hero);
+  outline-offset: 2px;
+}
+.preview-seg .puck {
+  left: calc(4px + var(--i) * (100% - 8px) / 3);
+  width: calc((100% - 8px) / 3);
+}
+.preview-slider {
+  padding: 14px 18px;
+}
+/* The display, just the screen: shorter than on the equaliser page. */
+.preview-scope :deep(.screen) {
+  height: 140px;
 }
 /* The fill gradient: second accent into hero. */
 .preview .fill-preview {

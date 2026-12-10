@@ -3,7 +3,8 @@
 // be read (Safari, a server without CORS) it simulates a signal and says so ("Sim").
 // Slots: `head` for the header's right side, the default one for a strip at the top of
 // the screen, above the spectrum (the playing track). `demo` (Profile's theme preview)
-// simulates a signal while nothing plays, so the preview moves.
+// simulates a signal while nothing plays, so the preview moves. `minimal` drops the
+// visualizer tabs and the readout cells: just the screen.
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { tapPlayback, usePlayer } from "@/stores/player";
 import { useSettings } from "@/stores/settings";
@@ -22,7 +23,7 @@ import {
 /** Playing this long without hearing anything from the tap means it can't read the audio. */
 const DEAF_AFTER = 1.5;
 
-const props = defineProps<{ demo?: boolean }>();
+const props = defineProps<{ demo?: boolean; minimal?: boolean }>();
 
 const { state } = usePlayer();
 const { visualizer } = useSettings();
@@ -160,7 +161,7 @@ onBeforeUnmount(() => stop());
 
 <template>
   <div class="crt scope">
-    <div class="crt-tabs" role="radiogroup" aria-label="Visualizer">
+    <div v-if="!minimal" class="crt-tabs" role="radiogroup" aria-label="Visualizer">
       <button
         v-for="v in VISUALIZERS"
         :key="v"
@@ -178,7 +179,7 @@ onBeforeUnmount(() => stop());
       <canvas ref="canvas" role="img" aria-label="Audio visualizer"></canvas>
     </div>
 
-    <div class="crt-cells">
+    <div v-if="!minimal" class="crt-cells">
       <div class="crt-cell">
         <span class="micro xs">Level</span>
         <b class="ph">{{ fmtDb(readout.levels.db) }}</b>

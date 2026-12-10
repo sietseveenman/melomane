@@ -2,15 +2,17 @@
 // A horizontal slide switch with a stop per option: the Now page's vertical play-mode
 // switch (NowView .vswitch) laid on its side, the active option named underneath. A click
 // cycles to the next stop (wrapping), snapping with a click pitched by stop, like the
-// showcase's MOD switch (src/feedback). `on` fills the groove with the accent.
+// showcase's MOD switch (src/feedback). `on` fills the groove with the accent; `bare`
+// leaves the label out (the stop is still named to screen readers).
 import { computed } from "vue";
 import { feedback } from "@/feedback";
 
 const model = defineModel<T>({ required: true });
-const { options, label, on } = defineProps<{
+const { options, label, on, bare } = defineProps<{
   options: readonly { value: T; label: string; ariaLabel?: string }[];
   label: string;
   on?: boolean;
+  bare?: boolean;
 }>();
 
 const index = computed(() =>
@@ -43,7 +45,7 @@ function cycle() {
     </span>
     <!-- Every label in one cell, only the active one shown: the widest keeps the width, so
          the track doesn't shift as the label changes. -->
-    <span class="labels">
+    <span v-if="!bare" class="labels">
       <span v-for="(o, i) in options" :key="o.value" class="micro" :class="{ shown: i === index }">
         {{ o.label }}
       </span>
