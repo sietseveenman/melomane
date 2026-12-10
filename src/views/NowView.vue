@@ -16,7 +16,7 @@ import Scope from "@/components/now/Scope.vue";
 import Slider from "@/components/Slider.vue";
 
 const { player, state, current, progress, quality } = usePlayer();
-const { keepPlaying } = useSettings();
+const { keepPlaying, equaliser } = useSettings();
 const { elsewhere } = useSync();
 
 const volume = computed({
@@ -82,6 +82,17 @@ function removeItem(key: number) {
     <div v-if="current" class="np-grid">
       <div class="col">
         <Scope>
+          <!-- The equaliser, at the display's top right; the LED says whether it's on. -->
+          <template #head>
+            <RouterLink
+              to="/equaliser"
+              class="crt-tab eq-tab"
+              :aria-label="`Equaliser (${equaliser.on ? 'on' : 'off'})`"
+            >
+              <span class="led" :class="{ on: equaliser.on }"></span>
+              EQ
+            </RouterLink>
+          </template>
           <component
             :is="current.albumId ? 'RouterLink' : 'div'"
             :to="current.albumId ? `/album/${current.albumId}` : undefined"
@@ -291,6 +302,16 @@ function removeItem(key: number) {
   min-width: 0;
 }
 /* The playing track, as a row at the top of the CRT screen (Home's log rows). */
+.eq-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+.eq-tab .led {
+  width: 6px;
+  height: 6px;
+}
 .now-row {
   grid-template-columns: 22px 56px minmax(0, 1fr) auto;
   padding: 10px 14px;

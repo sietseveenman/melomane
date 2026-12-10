@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // Mini player: a bottom dock on phones, a transport bar on
 // desktop. Both are rendered; container queries in tactile.css show one. The dock's
-// top row is the phone navigation (phones have no header): Home, Profile, Search,
-// Favorites and Now playing keys. It's always there; the now-playing row is its bottom row.
+// top row is the phone navigation (phones have no header): Home, Library, Favorites and
+// Settings keys. It's always there; the now-playing row is its bottom row, and tapping it
+// opens Now Playing (which also has the equaliser).
 //
 // Both float over the page and slide with transforms only (no layout animation):
 // - Phones: with nothing loaded, the whole dock is pushed down by the row's height, so
@@ -15,7 +16,6 @@ import { useRoute, useRouter } from "vue-router";
 import { formatTime } from "@/format";
 import { hasNext, hasPrevious } from "@/queue";
 import { usePlayer } from "@/stores/player";
-import { useSettings } from "@/stores/settings";
 import { useSync } from "@/stores/sync";
 import FavoriteSwitch from "./FavoriteSwitch.vue";
 import Icon from "./Icon.vue";
@@ -24,7 +24,6 @@ import Platter from "./Platter.vue";
 import Slider from "./Slider.vue";
 
 const { player, state, current, progress, quality } = usePlayer();
-const { equaliser } = useSettings();
 const route = useRoute();
 const router = useRouter();
 const onNow = computed(() => route.name === "now");
@@ -73,15 +72,6 @@ const subtitle = computed(() =>
         <Icon name="settings" />
       </RouterLink>
       <RouterLink
-        to="/favorites"
-        class="tile"
-        :class="{ 'is-on': route.name === 'favorites' }"
-        aria-label="Favorites"
-      >
-        <span v-if="route.name === 'favorites'" class="led on"></span>
-        <Icon name="heart" />
-      </RouterLink>
-      <RouterLink
         to="/library"
         class="tile"
         :class="{ 'is-on': route.name === 'library' }"
@@ -90,27 +80,15 @@ const subtitle = computed(() =>
         <span v-if="route.name === 'library'" class="led on"></span>
         <Icon name="search" />
       </RouterLink>
-
       <RouterLink
-        to="/equaliser"
+        to="/favorites"
         class="tile"
-        :class="{ 'is-on': route.name === 'equaliser' }"
-        :aria-label="`Equaliser (${equaliser.on ? 'on' : 'off'})`"
+        :class="{ 'is-on': route.name === 'favorites' }"
+        aria-label="Favorites"
       >
-        <span v-if="equaliser.on" class="led on"></span>
-        <Icon name="eq" />
+        <span v-if="route.name === 'favorites'" class="led on"></span>
+        <Icon name="heart" />
       </RouterLink>
-      <button
-        class="tile"
-        :class="{ 'is-on': onNow }"
-        aria-label="Now playing"
-        :aria-current="onNow ? 'page' : undefined"
-        :disabled="!current"
-        @click="open()"
-      >
-        <span v-if="onNow" class="led on"></span>
-        <Icon name="queue" />
-      </button>
     </div>
     <div
       class="np"
@@ -127,6 +105,8 @@ const subtitle = computed(() =>
           <span class="micro xs ellipsis">{{ subtitle }}</span>
           <div class="hair" :style="{ '--v': progress }"><i></i></div>
         </div>
+        <!-- The row opens Now Playing (shuffle, repeat, EQ live there). -->
+        <Icon name="forward" :size="16" class="go" aria-hidden="true" />
         <div class="keys" @click.stop>
           <FavoriteSwitch kind="song" :item="shown" small vertical />
           <button

@@ -1010,6 +1010,13 @@ html.is-playing .led.play {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The CRT's header: visualizer tabs on the left, the `head` slot on the right. */
+.crt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
 .crt-tabs {
   display: flex;
   gap: 6px;
@@ -1679,6 +1686,12 @@ html[data-spin="0"] .platter .disc-face {
   gap: 12px;
   min-width: 0;
 }
+/* Says the row opens Now Playing. */
+.a-dock .np .go {
+  flex-shrink: 0;
+  margin-left: -6px;
+  color: var(--muted);
+}
 .a-dock .np .meta {
   flex: 1;
   min-width: 0;
@@ -1710,10 +1723,17 @@ html[data-spin="0"] .platter .disc-face {
   padding: 0 10px;
   min-width: 0;
 }
-/* Six keys leave no room for the nameplate on phones: keys take
-   6×48 + 6×10 gaps + 28 dock padding = 376px, and the grille alone needs
-   ~80px, so below ~460px it would spill over the first key. */
-@container dev (max-width: 460px) {
+/* Small phones: the tabs row and the track's platter and text at 80%, for room. */
+@container dev (max-width: 500px) {
+  .a-dock .tabs,
+  .a-dock .np .platter,
+  .a-dock .np .meta {
+    zoom: 0.8;
+  }
+}
+/* Below this the nameplate's grille no longer fits next to the keys:
+   28px dock padding + (4×48 keys + 4×10 gaps + ~80px grille) × 0.8 zoom ≈ 280px. */
+@container dev (max-width: 280px) {
   .a-dock .nameplate {
     display: none;
   }

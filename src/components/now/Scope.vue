@@ -161,18 +161,21 @@ onBeforeUnmount(() => stop());
 
 <template>
   <div class="crt scope">
-    <div v-if="!minimal" class="crt-tabs" role="radiogroup" aria-label="Visualizer">
-      <button
-        v-for="v in VISUALIZERS"
-        :key="v"
-        role="radio"
-        class="crt-tab"
-        :class="{ 'is-on': visualizer === v }"
-        :aria-checked="visualizer === v"
-        @click="visualizer = v"
-      >
-        {{ visualizerLabel[v] }}
-      </button>
+    <div v-if="!minimal" class="crt-head">
+      <div class="crt-tabs" role="radiogroup" aria-label="Visualizer">
+        <button
+          v-for="v in VISUALIZERS"
+          :key="v"
+          role="radio"
+          class="crt-tab"
+          :class="{ 'is-on': visualizer === v }"
+          :aria-checked="visualizer === v"
+          @click="visualizer = v"
+        >
+          {{ visualizerLabel[v] }}
+        </button>
+      </div>
+      <slot name="head" />
     </div>
     <div class="crt-screen screen">
       <slot />
