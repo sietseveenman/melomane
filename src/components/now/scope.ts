@@ -140,11 +140,32 @@ function glow(f: Frame, color: string, blur = 8) {
   f.ctx.shadowBlur = blur * f.palette.glow;
 }
 
-function label(f: Frame, text: string, x: number, y: number, color = f.palette.a) {
+/**
+ * Draws the first of `texts` (longest first) that fits in `maxW`; when none does, the
+ * last one cut short with an ellipsis. Keeps captions clear of what sits beside them.
+ */
+function label(
+  f: Frame,
+  texts: string | readonly string[],
+  x: number,
+  y: number,
+  maxW = Infinity,
+  color = f.palette.a,
+) {
   const { ctx } = f;
   ctx.shadowBlur = 0;
   ctx.fillStyle = color;
   ctx.font = `700 10px ${f.palette.font}`;
+  const list = typeof texts === "string" ? [texts] : texts;
+  const fits = (s: string) => ctx.measureText(s).width <= maxW;
+  let text = list.find(fits);
+  if (text === undefined) {
+    const last = list[list.length - 1]!;
+    let n = last.length;
+    while (n > 0 && !fits(`${last.slice(0, n)}…`)) n--;
+    if (!n) return;
+    text = `${last.slice(0, n).trimEnd()}…`;
+  }
   ctx.fillText(text, x, y);
 }
 
@@ -155,11 +176,18 @@ const TICKS = [63, 250, 1000, 4000, 16000];
 function spectrum(f: Frame) {
   const { ctx, w, h, dt, palette: p, motion: m } = f;
   const pad = 18;
-  label(f, "ARCHIVE_LOG // RAYS RANGE 40 HZ - 16 KHZ", pad, 22);
 
   // Matrix: one column per band group, lit bottom-up like a VU meter.
   const cols = 10;
   const rows = 4;
+  const matrixW = (cols - 1) * 11 + 6;
+  label(
+    f,
+    ["ARCHIVE_LOG // RAYS RANGE 40 HZ - 16 KHZ", "RAYS RANGE 40 HZ - 16 KHZ", "40 HZ - 16 KHZ"],
+    pad,
+    22,
+    w - pad * 2 - matrixW - 12,
+  );
   const groups = bands(f.signal, cols);
   for (let c = 0; c < cols; c++) {
     for (let r = 0; r < rows; r++) {
@@ -223,7 +251,13 @@ function spectrum(f: Frame) {
 function wave(f: Frame) {
   const { ctx, w, h, palette: p, signal } = f;
   const pad = 18;
-  label(f, "SCOPE // WAVEFORM · TRIGGER RISING", pad, 22);
+  label(
+    f,
+    ["SCOPE // WAVEFORM · TRIGGER RISING", "SCOPE // WAVEFORM", "SCOPE"],
+    pad,
+    22,
+    w - pad * 2,
+  );
   const t = signal.time;
   // Trigger on the first rising zero crossing, so a steady tone stands still.
   const span = Math.floor(t.length / 2);
@@ -290,7 +324,8 @@ const SWEEP = (100 * Math.PI) / 180;
 function meter(f: Frame) {
   const { ctx, w, h, dt, palette: p, motion: m, levels: lv } = f;
   const pad = 18;
-  label(f, "VU // RMS · 0 VU = -18 DBFS", pad, 22);
+  // Room up to the PEAK lamp's label on the right.
+  label(f, ["VU // RMS · 0 VU = -18 DBFS", "VU // RMS", "VU"], pad, 22, w - pad * 2 - 52);
 
   const vu = lv.db > -100 ? lv.db + 18 : -40;
   // Ballistics: the needle takes about 300 ms to settle.
@@ -369,5 +404,5 @@ function meter(f: Frame) {
   ctx.fill();
   ctx.globalAlpha = 1;
   ctx.shadowBlur = 0;
-  label(f, "PEAK", w - pad - 40, 22, p.ink);
+  label(f, "PEAK", w - pad - 40, 22, Infinity, p.ink);
 }

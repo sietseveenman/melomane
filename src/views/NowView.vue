@@ -314,12 +314,13 @@ div.now-row {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  max-width: 40%;
-  min-width: 0;
   text-align: right;
 }
+.now-row .when .crt-num {
+  white-space: nowrap;
+}
 .now-row .when .s {
-  max-width: 100%;
+  max-width: 12em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
