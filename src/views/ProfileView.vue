@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Settings: device settings (playback, quality, a link to the equaliser), theme; at the bottom the
 // profile (who's logged in, log out), downloads and server info.
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import Cover from "@/components/Cover.vue";
 import Icon from "@/components/Icon.vue";
@@ -28,6 +28,7 @@ import {
   ACCENTS,
   fromKnob,
   GRAIN_BLENDS,
+  KNOBS,
   SWATCHES,
   TONES,
   toKnob,
@@ -130,6 +131,9 @@ const eqSummary = computed(() => {
 const theme = useTheme();
 const tones = Object.keys(TONES) as (keyof typeof TONES)[];
 const accents = Object.keys(ACCENTS) as (keyof typeof ACCENTS)[];
+const pots = Object.keys(KNOBS) as (keyof typeof KNOBS)[];
+/** The knob colour module's preview pot: turnable, but it sets nothing. */
+const potPreview = ref(0.62);
 /** v-model for a theme knob: 0..1 in, the key's range out. */
 const knob = (key: NumberKey) =>
   computed({
@@ -400,6 +404,30 @@ async function signOut() {
                 {{ b === "soft-light" ? "soft" : b }}
               </button>
             </div>
+          </div>
+        </div>
+
+        <div class="module">
+          <div class="mod-head">
+            <span class="micro">05 // Knobs</span><span class="micro">Pot · cap · pointer</span>
+          </div>
+          <div class="swatches four" role="radiogroup" aria-label="Knob colour">
+            <button
+              v-for="k in pots"
+              :key="k"
+              role="radio"
+              class="tile swatch"
+              :class="{ 'is-on': theme.knob === k }"
+              :aria-checked="theme.knob === k"
+              @click="setTheme({ knob: k })"
+            >
+              <span class="chip" :style="{ background: SWATCHES.knob[k] }"></span>
+              <span class="micro">{{ k }}</span>
+            </button>
+          </div>
+          <div class="well preview knob-preview">
+            <Knob v-model="potPreview" label="Knob preview" />
+            <span class="micro">Preview</span>
           </div>
         </div>
       </div>
@@ -718,6 +746,10 @@ async function signOut() {
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+}
+.knob-preview {
+  justify-content: space-between;
+  padding-bottom: 18px;
 }
 .preview .switch {
   pointer-events: none;

@@ -74,20 +74,21 @@ function key(e: KeyboardEvent) {
 <style scoped>
 /* Two-piece molded pot: a skirt with a raised inner cap. Skirt and cap never
    rotate (light comes from a fixed direction); only the rotor carrying the
-   molded pointer nub turns. One colourway: the charcoal pot. */
+   molded pointer nub turns. The colourway comes from the theme (--knob-*, see
+   KNOBS in theme/theme.ts); the fallbacks are the charcoal pot. */
 .knob {
   --size: 64px;
   --a: -138deg;
-  --skirt-top: #32353a;
-  --skirt-base: #1f2125;
-  --skirt-edge: #121316;
-  --skirt-hi: rgba(255, 255, 255, 0.22);
-  --skirt-lo: rgba(0, 0, 0, 0.75);
-  --cap-top: #3a3d42;
-  --cap-base: #202226;
-  --cap-hi: rgba(255, 255, 255, 0.28);
-  --nub-bg: #adb0b6;
-  --nub-hi: rgba(255, 255, 255, 0.85);
+  --skirt-top: var(--knob-skirt-top, #32353a);
+  --skirt-base: var(--knob-skirt-base, #1f2125);
+  --skirt-edge: var(--knob-skirt-edge, #121316);
+  --skirt-hi: var(--knob-skirt-hi, rgba(255, 255, 255, 0.22));
+  --skirt-lo: var(--knob-skirt-lo, rgba(0, 0, 0, 0.75));
+  --cap-top: var(--knob-cap-top, #3a3d42);
+  --cap-base: var(--knob-cap-base, #202226);
+  --cap-hi: var(--knob-cap-hi, rgba(255, 255, 255, 0.28));
+  --nub-bg: var(--knob-nub, #adb0b6);
+  --nub-hi: var(--knob-nub-hi, rgba(255, 255, 255, 0.85));
   /* Scale ticks printed on the panel around the skirt. */
   --tick-gap: max(3.5px, calc(var(--size) * 0.07));
   --tick-len: calc(var(--size) * 0.1);

@@ -164,6 +164,178 @@ export const ACCENTS = accentVars("hero");
 /** Secondary accent. */
 export const SECONDS = accentVars("second");
 
+/** Knob colourways: the molded pot's skirt, cap and pointer nub. Read by Knob.vue
+ *  through --knob-* variables; charcoal is its built-in default. */
+const POTS = {
+  charcoal: {
+    skirtTop: "#32353a",
+    skirtBase: "#1f2125",
+    skirtEdge: "#121316",
+    skirtHi: "rgba(255,255,255,0.22)",
+    skirtLo: "rgba(0,0,0,0.75)",
+    capTop: "#3a3d42",
+    capBase: "#202226",
+    capHi: "rgba(255,255,255,0.28)",
+    nub: "#adb0b6",
+    nubHi: "rgba(255,255,255,0.85)",
+  },
+  ivory: {
+    skirtTop: "#fbf9f3",
+    skirtBase: "#e4dfd2",
+    skirtEdge: "#c6c0b0",
+    skirtHi: "rgba(255,255,255,0.95)",
+    skirtLo: "rgba(90,80,60,0.35)",
+    capTop: "#ffffff",
+    capBase: "#e8e3d7",
+    capHi: "rgba(255,255,255,1)",
+    nub: "#2f2e2b",
+    nubHi: "rgba(255,255,255,0.25)",
+  },
+  silver: {
+    skirtTop: "#dfe1e4",
+    skirtBase: "#a9adb3",
+    skirtEdge: "#7b7f86",
+    skirtHi: "rgba(255,255,255,0.85)",
+    skirtLo: "rgba(0,0,0,0.4)",
+    capTop: "#eceef0",
+    capBase: "#b3b7bd",
+    capHi: "rgba(255,255,255,0.9)",
+    nub: "#2a2c30",
+    nubHi: "rgba(255,255,255,0.2)",
+  },
+  tangerine: {
+    skirtTop: "#f2703f",
+    skirtBase: "#d24f20",
+    skirtEdge: "#9e3410",
+    skirtHi: "rgba(255,255,255,0.35)",
+    skirtLo: "rgba(80,20,0,0.6)",
+    capTop: "#f7814f",
+    capBase: "#d65424",
+    capHi: "rgba(255,255,255,0.4)",
+    nub: "#fffdf9",
+    nubHi: "rgba(255,255,255,0.9)",
+  },
+  ochre: {
+    skirtTop: "#f6c95a",
+    skirtBase: "#dba424",
+    skirtEdge: "#a87a10",
+    skirtHi: "rgba(255,255,255,0.5)",
+    skirtLo: "rgba(90,60,0,0.5)",
+    capTop: "#f9d36c",
+    capBase: "#dfab2c",
+    capHi: "rgba(255,255,255,0.55)",
+    nub: "#252422",
+    nubHi: "rgba(255,255,255,0.3)",
+  },
+  olive: {
+    skirtTop: "#8e955e",
+    skirtBase: "#6b7243",
+    skirtEdge: "#474c2a",
+    skirtHi: "rgba(255,255,255,0.3)",
+    skirtLo: "rgba(30,35,10,0.6)",
+    capTop: "#9aa168",
+    capBase: "#6e7546",
+    capHi: "rgba(255,255,255,0.35)",
+    nub: "#f2efe6",
+    nubHi: "rgba(255,255,255,0.9)",
+  },
+  teal: {
+    skirtTop: "#3f8780",
+    skirtBase: "#2a635e",
+    skirtEdge: "#173f3b",
+    skirtHi: "rgba(255,255,255,0.3)",
+    skirtLo: "rgba(0,30,25,0.65)",
+    capTop: "#4a938c",
+    capBase: "#2d6863",
+    capHi: "rgba(255,255,255,0.35)",
+    nub: "#f2efe6",
+    nubHi: "rgba(255,255,255,0.9)",
+  },
+  brick: {
+    skirtTop: "#c9503f",
+    skirtBase: "#a6362a",
+    skirtEdge: "#74221a",
+    skirtHi: "rgba(255,255,255,0.3)",
+    skirtLo: "rgba(50,10,5,0.65)",
+    capTop: "#d25b4a",
+    capBase: "#aa3a2d",
+    capHi: "rgba(255,255,255,0.35)",
+    nub: "#fffdf9",
+    nubHi: "rgba(255,255,255,0.9)",
+  },
+  cobalt: {
+    skirtTop: "#4a78b8",
+    skirtBase: "#2a5594",
+    skirtEdge: "#183866",
+    skirtHi: "rgba(255,255,255,0.3)",
+    skirtLo: "rgba(0,10,40,0.65)",
+    capTop: "#5383c4",
+    capBase: "#2c5898",
+    capHi: "rgba(255,255,255,0.35)",
+    nub: "#f2efe6",
+    nubHi: "rgba(255,255,255,0.9)",
+  },
+  plum: {
+    skirtTop: "#914f80",
+    skirtBase: "#6e3a61",
+    skirtEdge: "#4a2541",
+    skirtHi: "rgba(255,255,255,0.3)",
+    skirtLo: "rgba(40,10,30,0.65)",
+    capTop: "#9c5a8b",
+    capBase: "#723d65",
+    capHi: "rgba(255,255,255,0.35)",
+    nub: "#f2efe6",
+    nubHi: "rgba(255,255,255,0.9)",
+  },
+  rose: {
+    skirtTop: "#f09a9a",
+    skirtBase: "#d87070",
+    skirtEdge: "#a84c4c",
+    skirtHi: "rgba(255,255,255,0.45)",
+    skirtLo: "rgba(90,30,30,0.5)",
+    capTop: "#f4a8a8",
+    capBase: "#dc7777",
+    capHi: "rgba(255,255,255,0.5)",
+    nub: "#252422",
+    nubHi: "rgba(255,255,255,0.3)",
+  },
+  berry: {
+    skirtTop: "#c4567a",
+    skirtBase: "#9e3a5c",
+    skirtEdge: "#6c2240",
+    skirtHi: "rgba(255,255,255,0.3)",
+    skirtLo: "rgba(50,5,25,0.65)",
+    capTop: "#cd6185",
+    capBase: "#a23e60",
+    capHi: "rgba(255,255,255,0.35)",
+    nub: "#fffdf9",
+    nubHi: "rgba(255,255,255,0.9)",
+  },
+};
+
+export type KnobFinish = keyof typeof POTS;
+
+/** Knob colourways as CSS variables. Charcoal sets none: Knob.vue's fallbacks. */
+export const KNOBS = Object.fromEntries(
+  Object.entries(POTS).map(([name, c]) => [
+    name,
+    name === "charcoal"
+      ? {}
+      : {
+          "--knob-skirt-top": c.skirtTop,
+          "--knob-skirt-base": c.skirtBase,
+          "--knob-skirt-edge": c.skirtEdge,
+          "--knob-skirt-hi": c.skirtHi,
+          "--knob-skirt-lo": c.skirtLo,
+          "--knob-cap-top": c.capTop,
+          "--knob-cap-base": c.capBase,
+          "--knob-cap-hi": c.capHi,
+          "--knob-nub": c.nub,
+          "--knob-nub-hi": c.nubHi,
+        },
+  ]),
+) as Record<KnobFinish, Vars>;
+
 export const GRAIN_BLENDS = ["multiply", "overlay", "soft-light", "screen"] as const;
 
 export type Tone = keyof typeof TONES;
@@ -176,9 +348,17 @@ export const SWATCHES = {
     Accent,
     string
   >,
+  /** The skirt's lit gradient, so the chip reads as a little pot. */
+  knob: Object.fromEntries(
+    Object.entries(POTS).map(([k, c]) => [
+      k,
+      `radial-gradient(circle at 38% 30%, ${c.skirtTop}, ${c.skirtBase} 72%, ${c.skirtEdge})`,
+    ]),
+  ) as Record<KnobFinish, string>,
 } satisfies {
   tone: Record<Tone, string>;
   accent: Record<Accent, string>;
+  knob: Record<KnobFinish, string>;
 };
 
 export interface Theme {
@@ -186,6 +366,8 @@ export interface Theme {
   accent: Accent;
   /** Secondary accent. */
   second: Accent;
+  /** Knob colourway. */
+  knob: KnobFinish;
   /** Film grain opacity. */
   grain: number;
   /** feTurbulence baseFrequency: lower is coarser. */
@@ -203,6 +385,7 @@ export const DEFAULTS: Theme = {
   tone: "cream",
   accent: "tangerine",
   second: "ochre",
+  knob: "charcoal",
   grain: 0.06,
   grainSize: 0.8,
   grainBlend: "multiply",
@@ -249,6 +432,7 @@ export function parseTheme(json: string | null): Theme {
     tone: pick(raw.tone, Object.keys(TONES) as Tone[], DEFAULTS.tone),
     accent: pick(raw.accent, Object.keys(PALETTE) as Accent[], DEFAULTS.accent),
     second: pick(raw.second, Object.keys(PALETTE) as Accent[], DEFAULTS.second),
+    knob: pick(raw.knob, Object.keys(POTS) as KnobFinish[], DEFAULTS.knob),
     grainBlend: pick(raw.grainBlend, GRAIN_BLENDS, DEFAULTS.grainBlend),
     grain: num("grain"),
     grainSize: num("grainSize"),
@@ -270,6 +454,7 @@ export function applyTheme(t: Theme, root = document.documentElement) {
   applyVars(root, TONES, t.tone);
   applyVars(root, ACCENTS, t.accent);
   applyVars(root, SECONDS, t.second);
+  applyVars(root, KNOBS, t.knob);
   root.style.setProperty("--grain-opacity", String(t.grain));
   root.style.setProperty("--grain-blend", t.grainBlend);
   root.style.setProperty("--relief", String(t.relief));

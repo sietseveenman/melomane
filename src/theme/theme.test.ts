@@ -6,6 +6,7 @@ const CUSTOM: Theme = {
   tone: "sage",
   accent: "olive",
   second: "teal",
+  knob: "ivory",
   grain: 0.08,
   grainBlend: "overlay",
 };
@@ -27,6 +28,10 @@ describe("parseTheme", () => {
       ...CUSTOM,
       second: DEFAULTS.second,
     });
+  });
+  it("gives themes stored before the knob colour the charcoal pot", () => {
+    expect(parseTheme(JSON.stringify({ ...CUSTOM, knob: undefined })).knob).toBe("charcoal");
+    expect(parseTheme(JSON.stringify({ ...CUSTOM, knob: "gold" })).knob).toBe("charcoal");
   });
   it("round-trips a theme", () => {
     expect(parseTheme(JSON.stringify(CUSTOM))).toEqual(CUSTOM);
