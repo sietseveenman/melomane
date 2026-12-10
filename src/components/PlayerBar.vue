@@ -73,6 +73,15 @@ const subtitle = computed(() =>
         <Icon name="settings" />
       </RouterLink>
       <RouterLink
+        to="/favorites"
+        class="tile"
+        :class="{ 'is-on': route.name === 'favorites' }"
+        aria-label="Favorites"
+      >
+        <span v-if="route.name === 'favorites'" class="led on"></span>
+        <Icon name="heart" />
+      </RouterLink>
+      <RouterLink
         to="/library"
         class="tile"
         :class="{ 'is-on': route.name === 'library' }"
@@ -81,14 +90,15 @@ const subtitle = computed(() =>
         <span v-if="route.name === 'library'" class="led on"></span>
         <Icon name="search" />
       </RouterLink>
+
       <RouterLink
-        to="/favorites"
+        to="/equaliser"
         class="tile"
-        :class="{ 'is-on': route.name === 'favorites' }"
-        aria-label="Favorites"
+        :class="{ 'is-on': route.name === 'equaliser' }"
+        :aria-label="`Equaliser (${equaliser.on ? 'on' : 'off'})`"
       >
-        <span v-if="route.name === 'favorites'" class="led on"></span>
-        <Icon name="heart" />
+        <span v-if="equaliser.on" class="led on"></span>
+        <Icon name="eq" />
       </RouterLink>
       <button
         class="tile"
@@ -101,16 +111,6 @@ const subtitle = computed(() =>
         <span v-if="onNow" class="led on"></span>
         <Icon name="queue" />
       </button>
-      <!-- The equaliser page; the LED says whether it's on. -->
-      <RouterLink
-        to="/equaliser"
-        class="tile"
-        :class="{ 'is-on': route.name === 'equaliser' }"
-        :aria-label="`Equaliser (${equaliser.on ? 'on' : 'off'})`"
-      >
-        <span v-if="equaliser.on" class="led on"></span>
-        <Icon name="eq" />
-      </RouterLink>
     </div>
     <div
       class="np"
@@ -128,7 +128,7 @@ const subtitle = computed(() =>
           <div class="hair" :style="{ '--v': progress }"><i></i></div>
         </div>
         <div class="keys" @click.stop>
-          <FavoriteSwitch kind="song" :item="shown" small />
+          <FavoriteSwitch kind="song" :item="shown" small vertical />
           <button
             class="tile hero"
             :aria-label="state.playing ? 'Pause' : 'Play'"
@@ -157,7 +157,7 @@ const subtitle = computed(() =>
           <b class="ellipsis title">{{ current.title }}</b>
           <span class="micro xs ellipsis">{{ subtitle }}</span>
         </div>
-        <FavoriteSwitch kind="song" :item="current" small />
+        <FavoriteSwitch kind="song" :item="current" small vertical />
       </div>
       <div class="transport" data-sfx="transport">
         <button

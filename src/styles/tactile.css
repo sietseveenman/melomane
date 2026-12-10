@@ -1688,6 +1688,7 @@ html[data-spin="0"] .platter .disc-face {
 }
 .a-dock .keys {
   display: flex;
+  align-items: center;
   gap: 10px;
 }
 .a-dock .keys .tile {
@@ -1709,8 +1710,10 @@ html[data-spin="0"] .platter .disc-face {
   padding: 0 10px;
   min-width: 0;
 }
-/* Six keys leave no room for the nameplate on small phones. */
-@container dev (max-width: 400px) {
+/* Six keys leave no room for the nameplate on phones: keys take
+   6×48 + 6×10 gaps + 28 dock padding = 376px, and the grille alone needs
+   ~80px, so below ~460px it would spill over the first key. */
+@container dev (max-width: 460px) {
   .a-dock .nameplate {
     display: none;
   }

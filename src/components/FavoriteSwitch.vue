@@ -5,6 +5,8 @@
 // With `removes` (a list of favorites, where turning one off takes its row away), turning
 // it off flips the switch first and emits `unfavorite` once the puck has slid over; the
 // parent then removes the row and the favorite.
+//
+// With `vertical` it stands upright and the puck slides up to turn on, like a wall switch.
 import { computed, ref } from "vue";
 import type { Album, Song } from "@/api";
 import { feedback } from "@/feedback";
@@ -12,11 +14,12 @@ import type { FavoriteKind } from "@/favorites";
 import { isFavorite, toggleFavorite } from "@/stores/favorites";
 import Icon from "./Icon.vue";
 
-const { kind, item, small, removes } = defineProps<{
+const { kind, item, small, removes, vertical } = defineProps<{
   kind: FavoriteKind;
   item: Song | Album;
   small?: boolean;
   removes?: boolean;
+  vertical?: boolean;
 }>();
 const emit = defineEmits<{ unfavorite: [] }>();
 
@@ -44,7 +47,7 @@ const label = computed(() => (on.value ? "Remove from Favorites" : "Add to Favor
     type="button"
     role="switch"
     class="switch alt fav"
-    :class="{ 'is-on': on, sm: small }"
+    :class="{ 'is-on': on, sm: small, vertical }"
     :aria-checked="on"
     :aria-label="label"
     :title="label"
@@ -87,6 +90,28 @@ const label = computed(() => (on.value ? "Remove from Favorites" : "Add to Favor
 }
 .switch.sm.is-on .puck {
   transform: translateX(18px);
+}
+/* Upright: swap the track's sides; the puck rests at the bottom and slides up. */
+.vertical {
+  width: 28px;
+  height: 56px;
+}
+.vertical.sm {
+  width: 22px;
+  height: 40px;
+}
+.vertical .puck {
+  top: auto;
+  bottom: 3px;
+}
+.vertical.sm .puck {
+  bottom: 2px;
+}
+.switch.vertical.is-on .puck {
+  transform: translateY(-28px);
+}
+.switch.vertical.sm.is-on .puck {
+  transform: translateY(-18px);
 }
 .fav:focus-visible {
   outline: 2px solid var(--hero);
