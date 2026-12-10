@@ -275,4 +275,19 @@ export function applyTheme(t: Theme, root = document.documentElement) {
   root.style.setProperty("--relief", String(t.relief));
   root.style.setProperty("--r", String(t.radius));
   root.style.colorScheme = t.tone === "smoke" ? "dark" : "light";
+  syncThemeColor(root);
+}
+
+/** Points the browser / installed-app chrome (status bar, Android's title bar) at the
+ *  page canvas, so the bars around the app follow the chassis tone. */
+function syncThemeColor(root: HTMLElement) {
+  const color = getComputedStyle(root).getPropertyValue("--bg-canvas").trim();
+  if (!color) return;
+  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.name = "theme-color";
+    document.head.append(meta);
+  }
+  meta.content = color;
 }
