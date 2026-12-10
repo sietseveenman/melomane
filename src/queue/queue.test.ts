@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   addToQueue,
+  append,
   clearUpcoming,
   currentTrack,
   emptyQueue,
@@ -139,10 +140,28 @@ describe("playNext / addToQueue", () => {
     expect(currentTrack(s)).toBe("b");
   });
 
-  it("appends to the end", () => {
-    const s = addToQueue(queue(1), ["x"]);
-    expect(tracks(s)).toEqual([...album, "x"]);
+  it("queues after the current track, in the order added", () => {
+    let s = addToQueue(queue(1), ["x"]);
+    expect(tracks(s)).toEqual(["a", "b", "x", "c", "d", "e"]);
     expect(currentTrack(s)).toBe("b");
+    s = addToQueue(s, ["y"]);
+    expect(tracks(s)).toEqual(["a", "b", "x", "y", "c", "d", "e"]);
+  });
+
+  it("plays next ahead of queued tracks, which stay ahead of the list", () => {
+    let s = addToQueue(queue(1), ["x"]);
+    s = playNext(s, ["y"]);
+    s = addToQueue(s, ["z"]);
+    expect(tracks(s)).toEqual(["a", "b", "y", "x", "z", "c", "d", "e"]);
+  });
+
+  it("appends to the end", () => {
+    let s = addToQueue(queue(1), ["x"]);
+    s = append(s, ["y"]);
+    expect(tracks(s)).toEqual(["a", "b", "x", "c", "d", "e", "y"]);
+    // Appended tracks aren't queued: later additions still go before the list.
+    s = addToQueue(next(s)!, ["z"]);
+    expect(tracks(s)).toEqual(["a", "b", "x", "z", "c", "d", "e", "y"]);
   });
 
   it("makes the first added track current in an empty queue", () => {
@@ -154,10 +173,11 @@ describe("playNext / addToQueue", () => {
     let s = queue(1, { shuffle: true }); // b is current
     s = playNext(s, ["x"]);
     s = addToQueue(s, ["y"]);
-    expect(tracks(s)[1]).toBe("x");
-    expect(tracks(s).at(-1)).toBe("y");
+    s = append(s, ["z"]);
+    expect(tracks(s).slice(1, 3)).toEqual(["x", "y"]);
+    expect(tracks(s).at(-1)).toBe("z");
     const unshuffled = setShuffle(s, false);
-    expect(tracks(unshuffled)).toEqual(["a", "b", "x", "c", "d", "e", "y"]);
+    expect(tracks(unshuffled)).toEqual(["a", "b", "x", "y", "c", "d", "e", "z"]);
     expect(currentTrack(unshuffled)).toBe("b");
   });
 });

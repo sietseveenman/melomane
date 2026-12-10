@@ -52,7 +52,7 @@ watch(
     const songs = await moreLike(current.value, inQueue);
     // Only if it's still the end of the same queue.
     const q = state.value.queue;
-    if (songs.length && q.items[q.index]?.key === key && !hasNext(q)) player.addToQueue(songs);
+    if (songs.length && q.items[q.index]?.key === key && !hasNext(q)) player.append(songs);
   },
   { immediate: true },
 );

@@ -462,6 +462,7 @@ export function createPlayer<T>(options: PlayerOptions<T>) {
     jumpTo: (index: number) => setQueue(Q.jumpTo(state.queue, index), true),
     playNext: (tracks: readonly T[]) => setQueue(Q.playNext(state.queue, tracks)),
     addToQueue: (tracks: readonly T[]) => setQueue(Q.addToQueue(state.queue, tracks)),
+    append: (tracks: readonly T[]) => setQueue(Q.append(state.queue, tracks)),
     remove: (index: number) => setQueue(Q.remove(state.queue, index)),
     move: (from: number, to: number) => setQueue(Q.move(state.queue, from, to)),
     clearUpcoming: () => setQueue(Q.clearUpcoming(state.queue)),

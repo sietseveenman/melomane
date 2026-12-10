@@ -16,6 +16,8 @@ export interface QueueSource {
 export interface QueueItem<T> {
   key: number;
   track: T;
+  /** Added by "Play next" / "Add to queue": later additions line up behind it. */
+  queued?: true;
 }
 
 export interface QueueState<T> {
@@ -33,8 +35,10 @@ export interface QueueState<T> {
 export type Random = () => number;
 
 let lastKey = 0;
-function wrap<T>(tracks: readonly T[]): QueueItem<T>[] {
-  return tracks.map((track) => ({ key: ++lastKey, track }));
+function wrap<T>(tracks: readonly T[], queued = false): QueueItem<T>[] {
+  return tracks.map((track) =>
+    queued ? { key: ++lastKey, track, queued } : { key: ++lastKey, track },
+  );
 }
 
 export function emptyQueue<T>(): QueueState<T> {
@@ -117,23 +121,32 @@ export function previous<T>(state: QueueState<T>): QueueState<T> | undefined {
   return { ...state, index: state.items.length - 1 };
 }
 
-/** Insert tracks right after the current one. */
+/** Insert tracks right after the current one, ahead of anything queued before. */
 export function playNext<T>(state: QueueState<T>, tracks: readonly T[]): QueueState<T> {
-  return insert(state, tracks, state.index + 1, "afterCurrent");
+  return insert(state, wrap(tracks, true), state.index + 1);
 }
 
-/** Append tracks to the end of the queue. */
+/**
+ * Queue tracks to play next: after the current one and after tracks queued earlier
+ * (so they play in the order they were added), but before the rest of the list.
+ */
 export function addToQueue<T>(state: QueueState<T>, tracks: readonly T[]): QueueState<T> {
-  return insert(state, tracks, state.items.length, "end");
+  let at = state.index + 1;
+  while (state.items[at]?.queued) at++;
+  return insert(state, wrap(tracks, true), at);
+}
+
+/** Append tracks to the very end of the queue (e.g. autoplay's similar songs). */
+export function append<T>(state: QueueState<T>, tracks: readonly T[]): QueueState<T> {
+  return insert(state, wrap(tracks), state.items.length, true);
 }
 
 function insert<T>(
   state: QueueState<T>,
-  tracks: readonly T[],
+  added: readonly QueueItem<T>[],
   at: number,
-  originalAt: "afterCurrent" | "end",
+  atEnd = false,
 ): QueueState<T> {
-  const added = wrap(tracks);
   if (added.length === 0) return state;
   const items = [...state.items];
   items.splice(at, 0, ...added);
@@ -142,10 +155,11 @@ function insert<T>(
 
   let originalOrder = state.originalOrder;
   if (originalOrder) {
+    // Keep the added tracks behind the same item in the un-shuffled order.
     const keys = added.map((i) => i.key);
     const order = [...originalOrder];
-    const current = currentItem(state);
-    const pos = originalAt === "end" || !current ? order.length : order.indexOf(current.key) + 1;
+    const before = state.items[at - 1];
+    const pos = atEnd || !before ? order.length : order.indexOf(before.key) + 1;
     order.splice(pos, 0, ...keys);
     originalOrder = order;
   }
