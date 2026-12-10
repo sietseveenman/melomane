@@ -10,6 +10,7 @@ import { useSettings } from "@/stores/settings";
 import { takeOver, useSync } from "@/stores/sync";
 import Cover from "@/components/Cover.vue";
 import Icon from "@/components/Icon.vue";
+import Knob from "@/components/Knob.vue";
 import PhosphorCover from "@/components/home/PhosphorCover.vue";
 import Scope from "@/components/now/Scope.vue";
 import Slider from "@/components/Slider.vue";
@@ -178,13 +179,7 @@ function removeItem(key: number) {
 
             <div class="well volume">
               <Icon :name="volumeIcon" :size="14" :class="{ muted: volume === 0 }" />
-              <Slider
-                vertical
-                label="Volume"
-                :value="volume"
-                @input="(v) => (volume = v)"
-                @change="(v) => (volume = v)"
-              />
+              <Knob v-model="volume" label="Volume" />
               <!-- A hidden "100%" in the same cell keeps the width from jumping at 100. -->
               <span class="micro ink pct">
                 <span aria-hidden="true">100%</span>
@@ -467,14 +462,10 @@ div.now-row {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 6px;
   padding: 10px 12px;
   color: var(--muted);
-}
-.volume .slider {
-  flex: 1;
-  min-height: 72px;
-  height: auto;
 }
 .volume .muted {
   color: var(--hero-dark);
