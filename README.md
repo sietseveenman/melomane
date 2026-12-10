@@ -22,7 +22,7 @@ and laptops. And you can downoad albums, playlists and songs to keep listening w
 - Edit your own playlists, add songs and albums to your favorites
 - Queue with shuffle, repeat and reordering; _Keep playing_ adds similar songs when the queue runs
   out (Navidrome needs an agent such as Last.fm for similar songs; without one it picks by genre)
-- 8-band equaliser with presets, mono and balance
+- 8-band equaliser with presets, trim, mono and balance
 - ReplayGain volume levelling (track or album)
 - Stream and download quality per device (the server transcodes)
 - Lock screen and media key controls (Media Session)

@@ -919,6 +919,18 @@ html.is-playing .led.play {
   gap: 8px;
   padding: 12px 8px;
 }
+.knob-unit .val {
+  font: 700 11px var(--font-mono);
+  color: var(--ink);
+  text-align: center;
+}
+/* Knob units side by side, equally wide. */
+.knob-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 12px;
+}
 
 /* =========================================================================
    CRT DISPLAY

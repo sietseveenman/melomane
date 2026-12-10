@@ -1,9 +1,9 @@
-// Sound shaping on the playing <audio>: an 8-band equaliser, mono and balance. Unlike the
+// Sound shaping on the playing <audio>: an 8-band equaliser, trim, mono and balance. Unlike the
 // scope's tap (analyser.ts) this has to route the elements themselves (the playing one and
 // the standby that preloads the next track, src/audio/player.ts) through Web Audio
 // (createMediaElementSource), which can't be undone and ties playback to an AudioContext
 // that mobile browsers may suspend in the background. So it routes lazily: only once
-// something is in use (EQ on and off flat, mono, or off-centre balance;
+// something is in use (EQ on and off flat, trim, mono, or off-centre balance;
 // src/stores/player.ts); set back afterwards it stays routed, neutral, until reload.
 
 /** Band centres, Hz, about 1.25 octaves apart: a low shelf, six peaks, a high shelf. */
@@ -61,18 +61,54 @@ export function parseEq(json: string | null): EqSetting {
   }
 }
 
-/** What the chain applies: EQ gains (flat when the EQ is off), mono, balance -1..1. */
+/** Trim, dB, runs from -TRIM_RANGE to +TRIM_RANGE. */
+export const TRIM_RANGE = 6;
+
+/** Trim snapped to half a dB, within the range. */
+export function snapTrim(db: number) {
+  return Math.round(Math.min(TRIM_RANGE, Math.max(-TRIM_RANGE, db)) * 2) / 2;
+}
+
+/**
+ * The limiter that catches peaks once the trim raises the level: above -1 dBFS, hard. Off
+ * (ratio 1) while the trim doesn't raise it, so it never touches the sound otherwise.
+ */
+export const LIMITER = { threshold: -1, ratio: 20 } as const;
+
+/**
+ * The gain, dB, a DynamicsCompressorNode adds after compressing: per the Web Audio spec
+ * 0.6 × what its curve takes off a full-scale signal (knee 0). The chain takes it back off.
+ */
+export const makeupGain = (threshold: number, ratio: number) => -0.6 * threshold * (1 - 1 / ratio);
+
+/**
+ * What the chain applies: EQ gains (flat when the EQ is off), trim in dB, mono,
+ * balance -1..1.
+ */
 export interface Sound {
   gains: Gains;
+  trim: number;
   mono: boolean;
   balance: number;
 }
 
 /** Nothing to do: playback needn't be routed for this. */
-export const isNeutral = (s: Sound) => isFlat(s.gains) && !s.mono && s.balance === 0;
+export const isNeutral = (s: Sound) =>
+  isFlat(s.gains) && s.trim === 0 && !s.mono && s.balance === 0;
 
 /** Balance snapped to steps of 0.05, within -1 (left) .. 1 (right). */
 export const snapBalance = (b: number) => Math.round(Math.min(1, Math.max(-1, b)) * 20) / 20;
+
+/**
+ * Left and right channel gains for a balance: as on a hi-fi amplifier, turning it towards
+ * one side turns the other side down, to silent at the end, and leaves the near side as it
+ * is. Each channel stays in its own ear (unlike a StereoPannerNode, which pans the far
+ * channel across into the near one).
+ */
+export const balanceGains = (b: number): [left: number, right: number] => [
+  Math.min(1, 1 - b),
+  Math.min(1, 1 + b),
+];
 
 export interface SoundChain {
   set(sound: Sound): void;
@@ -94,13 +130,34 @@ export function routeSound(elements: readonly HTMLMediaElement[]): SoundChain | 
     f.Q.value = 1.1; // about 1.25 octaves wide, like the spacing
     return f;
   });
-  // Mono: a node limited to one channel downmixes, and the panner spreads it back.
+  // Mono: a node limited to one channel downmixes ((L + R) / 2), and a two-channel node
+  // up-mixes that to both ears at the same level (a splitter alone would put it in the left).
   const mono = ctx.createGain();
   mono.channelCountMode = "explicit";
   mono.channelCount = 2;
-  const pan = ctx.createStereoPanner();
-  const chain: AudioNode[] = [pre, ...filters, mono, pan, ctx.destination];
-  chain.slice(1).forEach((node, i) => chain[i]!.connect(node));
+  const stereo = ctx.createGain();
+  stereo.channelCountMode = "explicit";
+  stereo.channelCount = 2;
+  // Balance: a gain per channel.
+  const split = ctx.createChannelSplitter(2);
+  const left = ctx.createGain();
+  const right = ctx.createGain();
+  const merge = ctx.createChannelMerger(2);
+  split.connect(left, 0).connect(merge, 0, 0);
+  split.connect(right, 1).connect(merge, 0, 1);
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = LIMITER.threshold;
+  limiter.knee.value = 0;
+  limiter.ratio.value = 1;
+  limiter.attack.value = 0.003;
+  limiter.release.value = 0.25;
+  const makeup = ctx.createGain();
+  // Into the balance, and out of it.
+  const chains: AudioNode[][] = [
+    [pre, ...filters, mono, stereo, split],
+    [merge, limiter, makeup, ctx.destination],
+  ];
+  for (const c of chains) c.slice(1).forEach((node, i) => c[i]!.connect(node));
 
   // The routed elements are silent while the context isn't running: created outside a
   // gesture it starts suspended, and phones suspend it in the background. Resume on play
@@ -115,12 +172,17 @@ export function routeSound(elements: readonly HTMLMediaElement[]): SoundChain | 
   resume();
 
   return {
-    set({ gains, mono: isMono, balance }) {
+    set({ gains, trim, mono: isMono, balance }) {
       const t = ctx.currentTime;
       filters.forEach((f, i) => f.gain.setTargetAtTime(gains[i] ?? 0, t, 0.02));
-      pre.gain.setTargetAtTime(10 ** (preamp(gains) / 20), t, 0.02);
+      pre.gain.setTargetAtTime(10 ** ((preamp(gains) + trim) / 20), t, 0.02);
+      const ratio = trim > 0 ? LIMITER.ratio : 1;
+      limiter.ratio.setTargetAtTime(ratio, t, 0.02);
+      makeup.gain.setTargetAtTime(10 ** (-makeupGain(LIMITER.threshold, ratio) / 20), t, 0.02);
       mono.channelCount = isMono ? 1 : 2;
-      pan.pan.setTargetAtTime(balance, t, 0.02);
+      const [l, r] = balanceGains(balance);
+      left.gain.setTargetAtTime(l, t, 0.02);
+      right.gain.setTargetAtTime(r, t, 0.02);
     },
   };
 }

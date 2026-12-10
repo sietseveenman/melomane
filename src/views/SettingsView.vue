@@ -313,7 +313,7 @@ async function signOut() {
               <span class="micro">{{ t }}</span>
             </button>
           </div>
-          <div class="knob-pair">
+          <div class="knob-row">
             <div class="well knob-unit">
               <span class="micro">Relief</span>
               <Knob v-model="knobs.relief.value" label="Relief" />
@@ -373,7 +373,7 @@ async function signOut() {
           <div class="mod-head">
             <span class="micro">04 // Film grain</span><span class="micro">Whole app</span>
           </div>
-          <div class="knob-pair">
+          <div class="knob-row">
             <div class="well knob-unit">
               <span class="micro">Amount</span>
               <Knob v-model="knobs.grain.value" label="Grain amount" />
@@ -833,18 +833,8 @@ async function signOut() {
 .swatch .micro {
   font-size: 9px;
 }
-.knob-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
 .knob-unit.center {
   justify-content: center;
-}
-.knob-unit .val {
-  font: 700 11px var(--font-mono);
-  color: var(--ink);
-  text-align: center;
 }
 .preview {
   padding: 14px;

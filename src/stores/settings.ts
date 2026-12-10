@@ -2,7 +2,7 @@
 
 import { ref, watch } from "vue";
 import { isQuality, type Quality } from "@/audio";
-import { parseEq, snapBalance, type EqSetting } from "@/audio/equaliser";
+import { parseEq, snapBalance, snapTrim, type EqSetting } from "@/audio/equaliser";
 import { isReplayGainMode, type ReplayGainMode } from "@/audio/replaygain";
 import { isVisualizer, type Visualizer } from "@/components/now/scope";
 import { DEFAULT_SOUND_LEVEL, isSoundLevel, type SoundLevel } from "@/feedback/levels";
@@ -16,6 +16,7 @@ const EQUALISER_KEY = "melomane.equaliser";
 const REPLAY_GAIN_KEY = "melomane.replayGain";
 const MONO_KEY = "melomane.mono";
 const BALANCE_KEY = "melomane.balance";
+const TRIM_KEY = "melomane.trim";
 const KEEP_PLAYING_KEY = "melomane.keepPlaying";
 const VISUALIZER_KEY = "melomane.visualizer";
 const HAPTICS_KEY = "melomane.haptics";
@@ -63,6 +64,11 @@ const storedBalance = Number(localStorage.getItem(BALANCE_KEY));
 const balance = ref(Number.isFinite(storedBalance) ? snapBalance(storedBalance) : 0);
 watch(balance, (b) => localStorage.setItem(BALANCE_KEY, String(b)));
 
+/** Level in front of the equaliser, dB, 0 untouched (src/audio/equaliser.ts). */
+const storedTrim = Number(localStorage.getItem(TRIM_KEY));
+const trim = ref(Number.isFinite(storedTrim) ? snapTrim(storedTrim) : 0);
+watch(trim, (db) => localStorage.setItem(TRIM_KEY, String(db)));
+
 /** At the end of the queue, add similar songs and play on (src/stores/autoplay.ts). */
 const keepPlaying = ref(localStorage.getItem(KEEP_PLAYING_KEY) === "on");
 watch(keepPlaying, (on) => localStorage.setItem(KEEP_PLAYING_KEY, on ? "on" : "off"));
@@ -87,6 +93,7 @@ export function useSettings() {
     replayGain,
     mono,
     balance,
+    trim,
     keepPlaying,
     visualizer,
     haptics,

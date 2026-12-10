@@ -14,7 +14,7 @@ import { useSettings } from "./settings";
 const VOLUME_KEY = "melomane.volume";
 
 const { client } = useSession();
-const { turntable, streamQuality, equaliser, replayGain, mono, balance } = useSettings();
+const { turntable, streamQuality, equaliser, replayGain, mono, balance, trim } = useSettings();
 interface LoadInfo {
   quality: Quality;
   offline: boolean;
@@ -68,12 +68,13 @@ for (const audio of elements) {
 }
 elements[0].volume = Number(localStorage.getItem(VOLUME_KEY) ?? 1);
 
-// EQ, mono and balance route the elements through Web Audio only once one is in use
+// EQ, trim, mono and balance route the elements through Web Audio only once one is in use
 // (src/audio/equaliser.ts); from then on they stay routed, neutral when set back.
 let chain: SoundChain | undefined;
 watch(
   () => ({
     gains: equaliser.value.on ? equaliser.value.gains : FLAT,
+    trim: trim.value,
     mono: mono.value,
     balance: balance.value,
   }),

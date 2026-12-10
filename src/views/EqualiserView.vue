@@ -1,17 +1,27 @@
 <script setup lang="ts">
-// Equaliser: presets, eight bands, balance and mono, beside the scope. The player bar's
+// Equaliser: presets, eight bands, balance, trim, volume and mono, beside the scope. The player bar's
 // eq button opens it; Settings links here too.
 import { computed } from "vue";
 import PhosphorCover from "@/components/home/PhosphorCover.vue";
+import Knob from "@/components/Knob.vue";
 import Scope from "@/components/now/Scope.vue";
 import Slider from "@/components/Slider.vue";
 import { feedback } from "@/feedback";
-import { EQ_BANDS, EQ_PRESETS, EQ_RANGE, eqPreset, snapBalance, snapGain } from "@/audio/equaliser";
+import {
+  EQ_BANDS,
+  EQ_PRESETS,
+  EQ_RANGE,
+  eqPreset,
+  snapBalance,
+  snapGain,
+  snapTrim,
+  TRIM_RANGE,
+} from "@/audio/equaliser";
 import { usePlayer } from "@/stores/player";
 import { useSettings } from "@/stores/settings";
 
-const { equaliser, mono, balance } = useSettings();
-const { current } = usePlayer();
+const { equaliser, mono, balance, trim } = useSettings();
+const { player, state, current } = usePlayer();
 
 const eqPresets = Object.keys(EQ_PRESETS);
 const eqName = computed(() => eqPreset(equaliser.value.gains));
@@ -29,14 +39,28 @@ function setBand(i: number, v: number) {
 function pickEqPreset(name: string) {
   equaliser.value = { on: true, gains: EQ_PRESETS[name]! };
 }
-/** Balance as a slider position (0..1) and back; the middle is centred. */
-const balanceSlider = computed(() => (balance.value + 1) / 2);
-const setBalance = (v: number) => (balance.value = snapBalance(v * 2 - 1));
+/** Balance as a knob position (0..1); the middle is centred. */
+const balanceKnob = computed({
+  get: () => (balance.value + 1) / 2,
+  set: (v) => (balance.value = snapBalance(v * 2 - 1)),
+});
 const balanceLabel = computed(() => {
   const b = balance.value;
   const pct = Math.round(Math.abs(b) * 100);
   return b === 0 ? "Centre" : `${b < 0 ? "L" : "R"} ${pct}%`;
 });
+/** Trim as a knob position (0..1); the middle is 0 dB. */
+const trimKnob = computed({
+  get: () => (trim.value + TRIM_RANGE) / (2 * TRIM_RANGE),
+  set: (v) => (trim.value = snapTrim(v * 2 * TRIM_RANGE - TRIM_RANGE)),
+});
+const trimLabel = computed(() => `${fmtDb(trim.value)} dB`);
+/** The player's volume, as the player bar's knob sets it. */
+const volume = computed({
+  get: () => state.value.volume,
+  set: (v) => player.setVolume(v),
+});
+const volumeLabel = computed(() => `${Math.round(volume.value * 100)}%`);
 function toggleEq(on: boolean) {
   equaliser.value = { ...equaliser.value, on };
   feedback.toggle(on);
@@ -99,21 +123,42 @@ function toggleEq(on: boolean) {
               <span class="micro">{{ fmtHz(hz) }}</span>
             </div>
           </div>
-        </div>
 
-        <div class="module">
-          <span class="micro ink">Balance - {{ balanceLabel }}</span>
-          <div class="well">
-            <div class="balance">
-              <span class="micro">L</span>
-              <Slider
-                label="Balance"
-                :value="balanceSlider"
-                :step="0.05"
-                @input="setBalance"
-                @change="setBalance"
+          <div class="knob-row">
+            <div class="well knob-unit">
+              <span class="micro">Trim</span>
+              <Knob
+                v-model="trimKnob"
+                label="Trim"
+                :ticks="13"
+                :step="1 / (4 * TRIM_RANGE)"
+                :valuetext="trimLabel"
+                :rest="0.5"
+                centred
               />
-              <span class="micro">R</span>
+              <span class="val">{{ trimLabel }}</span>
+            </div>
+            <div class="well knob-unit">
+              <span class="micro">Balance</span>
+              <div class="balance">
+                <span class="micro">L</span>
+                <Knob
+                  v-model="balanceKnob"
+                  label="Balance"
+                  :ticks="21"
+                  :step="0.025"
+                  :valuetext="balanceLabel"
+                  :rest="0.5"
+                  centred
+                />
+                <span class="micro">R</span>
+              </div>
+              <span class="val">{{ balanceLabel }}</span>
+            </div>
+            <div class="well knob-unit">
+              <span class="micro">Volume</span>
+              <Knob v-model="volume" label="Volume" :valuetext="volumeLabel" />
+              <span class="val">{{ volumeLabel }}</span>
             </div>
           </div>
           <label class="check">
@@ -133,8 +178,10 @@ function toggleEq(on: boolean) {
         </div>
 
         <p class="micro xs note">
-          Once the equaliser, balance or mono is used, music plays through the browser's audio
-          engine until the app reloads; some phones then pause it with the screen locked.
+          Trim sets the level going into the equaliser; above 0 dB a limiter keeps peaks from
+          clipping. Once the equaliser, trim, balance or mono is used, music plays through the
+          browser's audio engine until the app reloads; some phones then pause it with the screen
+          locked.
         </p>
       </div>
 
@@ -179,12 +226,26 @@ function toggleEq(on: boolean) {
 .note {
   margin: 0;
 }
+/* L and R in the corners below the balance scale's ends, taking no width of their own. */
 .balance {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  padding: 1ch 2ch;
+  position: relative;
+}
+.balance > .micro {
+  position: absolute;
+  bottom: 0;
+  line-height: 1;
+}
+.balance > .micro:first-child {
+  left: 0;
+}
+.balance > .micro:last-child {
+  right: 0;
+}
+/* Three knobs across a phone: smaller pots. */
+@container dev (max-width: 480px) {
+  .knob-row :deep(.knob) {
+    --size: 48px;
+  }
 }
 /* Controls and the display, side by side when there's room. */
 .eq-row {

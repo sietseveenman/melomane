@@ -1,14 +1,31 @@
 <script setup lang="ts">
 // Rotary knob: drag vertically, scroll, or use arrow keys. 0..1.
-// Clicks as it passes each detent (src/feedback).
+// Clicks as it passes each detent (src/feedback). Double-click returns it to `rest`.
+import { computed } from "vue";
 import { feedback } from "@/feedback";
 
 const model = defineModel<number>({ required: true });
-const { label, ticks = 15 } = defineProps<{
+const {
+  label,
+  ticks = 15,
+  step = 0.05,
+  valuetext,
+  centred = false,
+  rest,
+} = defineProps<{
   label: string;
   /** Scale marks printed around the knob, spread over its 276° travel. */
   ticks?: number;
+  /** One arrow key press or scroll notch. */
+  step?: number;
+  /** The value as read out and in the tooltip; a percentage by default. */
+  valuetext?: string;
+  /** Two-sided around the middle (balance): marks the centre tick. Use an odd `ticks`. */
+  centred?: boolean;
+  /** Where a double-click puts the knob; none when unset. */
+  rest?: number;
 }>();
+const text = computed(() => valuetext ?? `${Math.round(model.value * 100)}%`);
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 let start: { y: number; v: number } | undefined;
@@ -29,10 +46,10 @@ function move(e: PointerEvent) {
   if (start) set(start.v + (start.y - e.clientY) / 150);
 }
 function wheel(e: WheelEvent) {
-  set(model.value - Math.sign(e.deltaY) * 0.05);
+  set(model.value - Math.sign(e.deltaY) * step);
 }
 function key(e: KeyboardEvent) {
-  const d = { ArrowDown: -0.05, ArrowLeft: -0.05, ArrowUp: 0.05, ArrowRight: 0.05 }[e.key];
+  const d = { ArrowDown: -step, ArrowLeft: -step, ArrowUp: step, ArrowRight: step }[e.key];
   if (d === undefined) return;
   e.preventDefault();
   set(model.value + d);
@@ -48,7 +65,8 @@ function key(e: KeyboardEvent) {
     aria-valuemin="0"
     aria-valuemax="100"
     :aria-valuenow="Math.round(model * 100)"
-    :title="`${label} ${Math.round(model * 100)}%`"
+    :aria-valuetext="text"
+    :title="`${label} ${text}`"
     :style="{ '--a': `${-138 + model * 276}deg` }"
     @pointerdown="down"
     @pointermove="move"
@@ -56,11 +74,13 @@ function key(e: KeyboardEvent) {
     @pointercancel="start = undefined"
     @wheel.prevent="wheel"
     @keydown="key"
+    @dblclick="rest !== undefined && set(rest)"
   >
     <div class="ticks" aria-hidden="true">
       <span
         v-for="i in ticks"
         :key="i"
+        :class="{ mid: centred && i === (ticks + 1) / 2 }"
         :style="{ '--t': `${-138 + ((i - 1) * 276) / Math.max(1, ticks - 1)}deg` }"
       ></span>
     </div>
@@ -147,6 +167,9 @@ function key(e: KeyboardEvent) {
   opacity: 0.3;
   transform-origin: 50% calc(var(--size) / 2 + var(--tick-reach));
   transform: rotate(var(--t));
+}
+.knob .ticks span.mid {
+  opacity: 0.75;
 }
 .knob .rotor {
   position: absolute;
