@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Variant A header, desktop only (a-top): console with Home, Shuffle all, Search and
 // Favorites keys, rendered at the top of the scrolling <main> so it scrolls with the
-// page. Phones have no header: their navigation, profile and queue keys live in the
+// page. Phones have no header: their navigation, settings and queue keys live in the
 // dock (PlayerBar).
 import { computed } from "vue";
 import { useRoute } from "vue-router";
@@ -59,13 +59,13 @@ const searchTarget = computed(() => (route.name === "library" ? route.fullPath :
       <span class="sm"><Icon name="heart" :size="14" /></span>
     </RouterLink>
     <RouterLink
-      class="tile row sm profile"
-      :class="{ 'is-on': route.name === 'profile' }"
-      to="/profile"
+      class="tile row sm settings"
+      :class="{ 'is-on': route.name === 'settings' }"
+      to="/settings"
     >
       <span class="disc sm"><Icon name="settings" :size="14" /></span>
       <span class="who">
-        <span class="micro ink">{{ session?.credentials.username ?? "Profile" }}</span>
+        <span class="micro ink">{{ session?.credentials.username ?? "Settings" }}</span>
         <span class="micro xs">{{ session?.personal ? "personal" : "public" }} device</span>
       </span>
     </RouterLink>
@@ -77,7 +77,7 @@ const searchTarget = computed(() => (route.name === "library" ? route.fullPath :
   padding: 5px 14px 5px 5px;
   gap: 8px;
 }
-.profile {
+.settings {
   padding: 5px 12px 5px 5px;
   gap: 8px;
 }

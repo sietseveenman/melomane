@@ -1,4 +1,4 @@
-// The UI sounds setting (Profile → Playback): off, or an overall volume that scales every
+// The UI sounds setting (Settings → Playback): off, or an overall volume that scales every
 // click together (a master gain in ./sfx.ts). Each voice's own gain (./voices.ts) sets how
 // loud it is next to the others; tune overall loudness here.
 

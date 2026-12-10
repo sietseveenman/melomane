@@ -42,7 +42,8 @@ export const router = createRouter({
       name: "equaliser",
       component: () => import("@/views/EqualiserView.vue"),
     },
-    { path: "/profile", name: "profile", component: () => import("@/views/ProfileView.vue") },
+    { path: "/settings", name: "settings", component: () => import("@/views/SettingsView.vue") },
+    { path: "/profile", redirect: "/settings" },
     { path: "/:rest(.*)*", redirect: "/" },
   ],
 });

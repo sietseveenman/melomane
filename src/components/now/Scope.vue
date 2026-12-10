@@ -2,7 +2,7 @@
 // Now playing's CRT display: a spectrum analyser, drawn from the playing audio (src/audio/analyser.ts). Where the audio can't
 // be read (Safari, a server without CORS) it simulates a signal and says so ("Sim").
 // Slots: `head` for the header's right side, the default one for a strip at the top of
-// the screen, above the spectrum (the playing track). `demo` (Profile's theme preview)
+// the screen, above the spectrum (the playing track). `demo` (Settings' theme preview)
 // simulates a signal while nothing plays, so the preview moves. `minimal` drops the
 // visualizer tabs and the readout cells: just the screen.
 import { onBeforeUnmount, onMounted, ref } from "vue";
@@ -73,7 +73,7 @@ onMounted(() => {
   const io = new IntersectionObserver(([e]) => (visible = e?.isIntersecting ?? true));
   io.observe(el);
 
-  // Theme colors, re-read now and then so an accent change (Profile) shows up.
+  // Theme colors, re-read now and then so an accent change (Settings) shows up.
   let palette: Palette | undefined;
   let paletteAt = -Infinity;
   function readPalette(t: number) {

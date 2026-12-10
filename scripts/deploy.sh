@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the app as the release in RELEASE (major.minor, e.g. 1.0) and copies dist/ to the
-# server with rsync. The release shows in Profile → App. After a successful upload, RELEASE
+# server with rsync. The release shows in Settings → App. After a successful upload, RELEASE
 # moves on to the next minor release (1.0 → 1.1, 1.9 → 1.10); commit it to keep it. For a
 # new major release, set RELEASE to e.g. 2.0 by hand before deploying.
 #

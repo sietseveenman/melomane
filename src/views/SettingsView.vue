@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Settings: device settings (playback, quality, a link to the equaliser), theme; at the bottom the
-// profile (who's logged in, log out), downloads and server info.
+// account (who's logged in, log out), downloads and server info.
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import Cover from "@/components/Cover.vue";
@@ -521,9 +521,9 @@ async function signOut() {
       </div>
     </section>
 
-    <section class="module profile" aria-labelledby="profile-title">
+    <section class="module account" aria-labelledby="account-title">
       <div v-if="session" class="sub">
-        <span id="profile-title" class="micro ink">Profile</span>
+        <span id="account-title" class="micro ink">Account</span>
         <dl class="facts">
           <dt class="micro">User</dt>
           <dd>{{ session.credentials.username }}</dd>
@@ -634,6 +634,12 @@ async function signOut() {
         <dl class="facts">
           <dt class="micro">Release</dt>
           <dd>{{ release }}</dd>
+          <dt class="micro">Source</dt>
+          <dd>
+            <a href="https://github.com/sietseveenman/melomane" target="_blank" rel="noopener">
+              github.com/sietseveenman/melomane
+            </a>
+          </dd>
         </dl>
       </div>
     </section>
@@ -644,8 +650,8 @@ async function signOut() {
 .module {
   max-width: 560px;
 }
-/* Profile, downloads and server share one module, split by rules. */
-.profile {
+/* Account, downloads, server and app share one module, split by rules. */
+.account {
   gap: 18px;
 }
 .sub {
@@ -668,6 +674,10 @@ async function signOut() {
   margin: 0;
   font-size: 14px;
   overflow-wrap: anywhere;
+}
+.facts a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .module .pill {
   align-self: start;

@@ -1,5 +1,7 @@
 # melomane
 
+Melomane (or mélomane) means a music lover. Someone with a deep passion or enthusiasm for music. It comes from French (combining the Greek melos for "song" and mania for "madness" or "compulsion")
+
 A music player for the web, made to listen to your own music library. It's a client for a
 [Navidrome](https://www.navidrome.org/) server (or any server that speaks the
 [OpenSubsonic API](https://opensubsonic.netlify.app/)). You can install it as a PWA on phones, tablets

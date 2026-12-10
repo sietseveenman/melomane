@@ -64,12 +64,12 @@ const subtitle = computed(() =>
         <Icon name="home" />
       </RouterLink>
       <RouterLink
-        to="/profile"
+        to="/settings"
         class="tile"
-        :class="{ 'is-on': route.name === 'profile' }"
+        :class="{ 'is-on': route.name === 'settings' }"
         aria-label="Settings"
       >
-        <span v-if="route.name === 'profile'" class="led on"></span>
+        <span v-if="route.name === 'settings'" class="led on"></span>
         <Icon name="settings" />
       </RouterLink>
       <RouterLink
