@@ -42,7 +42,7 @@
   --olive: #7d8450;
   --teal: #2f6f6a;
   --charcoal: #252422;
-  /* text on a charcoal fill (the dark tone flips charcoal light, and this dark) */
+  /* text and marks on a charcoal fill (the dark tone flips charcoal light, and this dark) */
   --on-charcoal: #f5f2e8;
   --obsidian: #1c1b19;
 
@@ -700,7 +700,7 @@ html.is-playing .led.play {
   background: var(--tangerine);
 }
 .brand-mark span:nth-child(3) {
-  background: #eceae3;
+  background: var(--on-charcoal);
 }
 .brand-mark span:nth-child(4) {
   background: var(--muted);
