@@ -454,9 +454,9 @@ async function signOut() {
             </div>
           </div>
           <div class="chips">
+            <button class="pill sm" @click="toast('TOAST // PREVIEW')">Toast</button>
             <button class="pill sm hero">Hero</button>
             <button class="pill sm second">Second</button>
-            <button class="pill sm">Plain</button>
             <button class="pill sm is-on">Pressed</button>
             <button class="pill sm mono">Mono</button>
             <button class="pill sm" disabled>Disabled</button>

@@ -16,7 +16,7 @@ import { closeTrackMenu } from "@/stores/trackMenu";
 
 const { isLoggedIn } = useSession();
 const { player, state, current } = usePlayer();
-const { message } = useToast();
+const { message, visible } = useToast();
 const router = useRouter();
 const route = useRoute();
 const dialog = useDialog();
@@ -114,7 +114,7 @@ window.addEventListener("keydown", (e) => {
     <PlayerBar v-if="isLoggedIn && route.name !== 'login'" />
     <TrackMenu />
     <AppDialog />
-    <div class="toast" :class="{ 'is-on': message }" role="status" aria-live="polite">
+    <div class="toast" :class="{ 'is-on': visible }" role="status" aria-live="polite">
       {{ message }}
     </div>
   </div>

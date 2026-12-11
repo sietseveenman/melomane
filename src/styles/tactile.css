@@ -42,6 +42,8 @@
   --olive: #7d8450;
   --teal: #2f6f6a;
   --charcoal: #252422;
+  /* text on a charcoal fill (the dark tone flips charcoal light, and this dark) */
+  --on-charcoal: #f5f2e8;
   --obsidian: #1c1b19;
 
   /* hero accent (bench panel can swap) */
@@ -1848,7 +1850,7 @@ html[data-spin="0"] .platter .disc-face {
   left: 50%;
   z-index: 10002;
   background: var(--charcoal);
-  color: #f5f2e8;
+  color: var(--on-charcoal);
   font-family: var(--font-mono);
   font-size: 11px;
   letter-spacing: 0.06em;
