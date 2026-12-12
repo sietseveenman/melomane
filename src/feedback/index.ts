@@ -62,10 +62,23 @@ export const feedback = {
 /** What counts as a button: real ones, and links and elements dressed as one. */
 const KEYS = "button, a.pill, a.tile, [role='button']";
 
+/** The button under `target` that should sound, or null. */
+function soundingKey(target: EventTarget | null): HTMLElement | null {
+  const el = (target as Element | null)?.closest?.<HTMLElement>(KEYS);
+  if (!el || el.matches("[role='switch'], :disabled, [aria-disabled='true']")) return null;
+  return el.closest<HTMLElement>("[data-sfx]")?.dataset.sfx === "off" ? null : el;
+}
+
+function pressKey(el: HTMLElement) {
+  const tagged = el.closest<HTMLElement>("[data-sfx]")?.dataset.sfx;
+  feedback.key(isKeyKind(tagged) ? tagged : el.matches(".hero") ? "accent" : "standard");
+}
+
 /**
- * Every button sounds like a key when clicked (a click covers Enter and Space too, and,
- * unlike pointerdown, not a touch that starts a scroll). One listener, in the capture
- * phase so buttons that stop their click's propagation still sound.
+ * Every button sounds like a key the moment it goes down, like a real key: on pointerdown
+ * (primary button) or on Enter/Space keydown. A click without a press before it (a screen
+ * reader, `el.click()`) still sounds, once. Listeners are in the capture phase so buttons
+ * that stop propagation still sound.
  *
  * - `data-sfx="off"` on a button or an ancestor: silent. For controls with a sound of their
  *   own (switches, the Now page's play modes); `role="switch"` is skipped anyway.
@@ -73,15 +86,39 @@ const KEYS = "button, a.pill, a.tile, [role='button']";
  *   as accent keys.
  */
 export function installButtonSounds(root: Document | HTMLElement = document) {
+  const opts = { capture: true, passive: true } as const;
+  /** The button that already sounded on its way down; its click stays silent. */
+  let pressed: HTMLElement | null = null;
+
+  const down = (el: HTMLElement | null) => {
+    pressed = el;
+    if (el) pressKey(el);
+  };
+
+  root.addEventListener(
+    "pointerdown",
+    (e: Event) => {
+      if (!(e instanceof PointerEvent) || e.button !== 0) return;
+      down(soundingKey(e.target));
+    },
+    opts,
+  );
+  root.addEventListener(
+    "keydown",
+    (e: Event) => {
+      if (!(e instanceof KeyboardEvent) || e.repeat || (e.key !== "Enter" && e.key !== " ")) return;
+      down(soundingKey(e.target));
+    },
+    opts,
+  );
   root.addEventListener(
     "click",
     (e) => {
-      const el = (e.target as Element | null)?.closest<HTMLElement>(KEYS);
-      if (!el || el.matches("[role='switch']")) return;
-      const tagged = el.closest<HTMLElement>("[data-sfx]")?.dataset.sfx;
-      if (tagged === "off") return;
-      feedback.key(isKeyKind(tagged) ? tagged : el.matches(".hero") ? "accent" : "standard");
+      const el = soundingKey(e.target);
+      const already = el !== null && el === pressed;
+      pressed = null;
+      if (el && !already) pressKey(el);
     },
-    { capture: true, passive: true },
+    opts,
   );
 }

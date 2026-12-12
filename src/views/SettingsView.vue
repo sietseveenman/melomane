@@ -16,7 +16,7 @@ import type { Pin } from "@/offline";
 import { confirmAction } from "@/stores/dialog";
 import { syncCatalog, useCatalog } from "@/stores/catalog";
 import { unpin, useDownloads } from "@/stores/downloads";
-import { useNetwork } from "@/stores/network";
+import { knowsConnection, useNetwork } from "@/stores/network";
 import { useApi } from "@/composables/useApi";
 import { useSession } from "@/stores/session";
 import { QUALITIES, type Quality } from "@/audio";
@@ -43,6 +43,7 @@ const {
   turntable,
   uiSounds,
   streamQuality,
+  cellularQuality,
   downloadQuality,
   equaliser,
   replayGain,
@@ -52,7 +53,7 @@ const {
 
 const downloads = useDownloads();
 const { catalog, syncing, lastError: syncError } = useCatalog();
-const { online } = useNetwork();
+const { online, cellular } = useNetwork();
 /** "12 albums · synced 5 min ago". */
 const libraryStatus = computed(() => {
   const c = catalog.value;
@@ -95,18 +96,37 @@ async function removePin(p: Pin) {
   if (ok) await unpin(p.kind, p.id);
 }
 
-const qualitySettings = [
-  {
-    label: "Stream quality",
-    hint: "Lower saves mobile data. Applies from the next song.",
-    model: streamQuality,
-  },
+/** "· in use now" after the stream setting for the connection we're on. */
+const inUse = (onCellular: boolean) => (cellular.value === onCellular ? " In use now." : "");
+// Where the browser tells Wi-Fi from mobile data (Chrome on Android), one stream quality for
+// each; elsewhere just the one.
+const qualitySettings = computed(() => [
+  ...(knowsConnection
+    ? [
+        {
+          label: "Stream on Wi-Fi",
+          hint: `Applies from the next song.${inUse(false)}`,
+          model: streamQuality,
+        },
+        {
+          label: "Stream on mobile data",
+          hint: `Lower saves data. Applies from the next song.${inUse(true)}`,
+          model: cellularQuality,
+        },
+      ]
+    : [
+        {
+          label: "Stream quality",
+          hint: "Lower saves mobile data. Applies from the next song.",
+          model: streamQuality,
+        },
+      ]),
   {
     label: "Download quality",
     hint: "For songs stored on this device.",
     model: downloadQuality,
   },
-];
+]);
 /** Short labels so four fit on a phone: "Original", then Opus bitrates. */
 const shortLabel = (q: Quality) => (q === "original" ? "Original" : q.split("-")[1]!);
 const qualityOptions = QUALITIES.map((q) => ({

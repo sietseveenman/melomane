@@ -11,6 +11,7 @@ import { isHapticLevel, type HapticLevel } from "@/feedback/haptics";
 const TURNTABLE_KEY = "melomane.turntable";
 const UI_SOUNDS_KEY = "melomane.uiSounds";
 const STREAM_QUALITY_KEY = "melomane.streamQuality";
+const CELLULAR_QUALITY_KEY = "melomane.cellularQuality";
 const DOWNLOAD_QUALITY_KEY = "melomane.downloadQuality";
 const EQUALISER_KEY = "melomane.equaliser";
 const REPLAY_GAIN_KEY = "melomane.replayGain";
@@ -39,8 +40,10 @@ function storedQuality(key: string, fallback: Quality) {
   return quality;
 }
 
-/** Quality of streamed songs; e.g. lower on a phone on mobile data. */
+/** Quality of streamed songs; on Wi-Fi, or always where the browser can't tell the connection. */
 const streamQuality = storedQuality(STREAM_QUALITY_KEY, "original");
+/** Quality of streamed songs on mobile data (src/stores/network.ts); starts out as streamQuality. */
+const cellularQuality = storedQuality(CELLULAR_QUALITY_KEY, streamQuality.value);
 /** Quality of downloaded songs (used by downloads, step 10). */
 const downloadQuality = storedQuality(DOWNLOAD_QUALITY_KEY, "original");
 
@@ -88,6 +91,7 @@ export function useSettings() {
     turntable,
     uiSounds,
     streamQuality,
+    cellularQuality,
     downloadQuality,
     equaliser,
     replayGain,

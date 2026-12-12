@@ -8,13 +8,20 @@ import { FLAT, isNeutral, routeSound, type SoundChain } from "@/audio/equaliser"
 import { replayGain as replayGainOf } from "@/audio/replaygain";
 import { currentTrack } from "@/queue";
 import { localUrl, storedSong } from "./downloads";
+import { useNetwork } from "./network";
 import { useSession } from "./session";
 import { useSettings } from "./settings";
 
 const VOLUME_KEY = "melomane.volume";
 
 const { client } = useSession();
-const { turntable, streamQuality, equaliser, replayGain, mono, balance, trim } = useSettings();
+const { turntable, streamQuality, cellularQuality, equaliser, replayGain, mono, balance, trim } =
+  useSettings();
+const { cellular } = useNetwork();
+/** The stream quality for the connection we're on now. */
+const streamQualityNow = computed(() =>
+  cellular.value ? cellularQuality.value : streamQuality.value,
+);
 interface LoadInfo {
   quality: Quality;
   offline: boolean;
@@ -37,8 +44,9 @@ function noteLoad(song: Song, info: LoadInfo) {
 const objectUrls = new Set<string>();
 
 function stream(song: Song) {
-  noteLoad(song, { quality: streamQuality.value, offline: false });
-  return client.value!.streamUrl(song.id, requestParams(streamQuality.value));
+  const quality = streamQualityNow.value;
+  noteLoad(song, { quality, offline: false });
+  return client.value!.streamUrl(song.id, requestParams(quality));
 }
 
 /** A stored download when there is one, else a stream. */
@@ -120,7 +128,7 @@ const current = computed(() => currentTrack(state.value.queue));
 const quality = computed(() => {
   if (!current.value) return "";
   const { quality, offline } = loadInfo.value.get(current.value.id) ?? {
-    quality: streamQuality.value,
+    quality: streamQualityNow.value,
     offline: false,
   };
   const what = describePlayback(current.value, quality);
