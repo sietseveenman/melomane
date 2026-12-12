@@ -5,6 +5,7 @@ import { feedback } from "@/feedback";
 import { useListMotion } from "@/composables/useListMotion";
 import { formatTime } from "@/format";
 import { hasNext, hasPrevious } from "@/queue";
+import { usePressedKey } from "@/stores/keyboard";
 import { usePlayer } from "@/stores/player";
 import { useSettings } from "@/stores/settings";
 import { takeOver, useSync } from "@/stores/sync";
@@ -16,6 +17,7 @@ import Scope from "@/components/now/Scope.vue";
 import Slider from "@/components/Slider.vue";
 
 const { player, state, current, progress, quality } = usePlayer();
+const pressed = usePressedKey();
 const { keepPlaying, equaliser } = useSettings();
 const { elsewhere } = useSync();
 
@@ -136,19 +138,29 @@ function removeItem(key: number) {
             <div class="transport" data-sfx="transport">
               <button
                 class="tile"
+                :class="{ 'is-pressed': pressed === 'previous' }"
                 :disabled="!hasPrevious(queue) && state.position < 1"
                 @click="player.previous()"
               >
                 <span class="disc"><Icon name="prev" :size="17" /></span>
                 <span class="micro">Prev</span>
               </button>
-              <button class="tile hero" @click="player.toggle()">
+              <button
+                class="tile hero"
+                :class="{ 'is-pressed': pressed === 'toggle' }"
+                @click="player.toggle()"
+              >
                 <span class="disc"
                   ><Icon :name="state.playing ? 'pause' : 'play'" :size="20"
                 /></span>
                 <span class="micro">{{ state.playing ? "Pause" : "Play" }}</span>
               </button>
-              <button class="tile" :disabled="!hasNext(queue)" @click="player.next()">
+              <button
+                class="tile"
+                :class="{ 'is-pressed': pressed === 'next' }"
+                :disabled="!hasNext(queue)"
+                @click="player.next()"
+              >
                 <span class="disc"><Icon name="next" :size="17" /></span>
                 <span class="micro">Next</span>
               </button>

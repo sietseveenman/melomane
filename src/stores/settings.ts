@@ -21,6 +21,7 @@ const TRIM_KEY = "melomane.trim";
 const KEEP_PLAYING_KEY = "melomane.keepPlaying";
 const VISUALIZER_KEY = "melomane.visualizer";
 const HAPTICS_KEY = "melomane.haptics";
+const KEYBOARD_KEY = "melomane.keyboardShortcuts";
 
 /** Play/pause spin up and down like a record player. On by default. */
 const turntable = ref(localStorage.getItem(TURNTABLE_KEY) !== "off");
@@ -86,6 +87,10 @@ const storedHaptics = localStorage.getItem(HAPTICS_KEY);
 const haptics = ref<HapticLevel>(isHapticLevel(storedHaptics) ? storedHaptics : "low");
 watch(haptics, (level) => localStorage.setItem(HAPTICS_KEY, level));
 
+/** Keyboard shortcuts for playback (src/keyboard/keymap.ts). On by default. */
+const keyboardShortcuts = ref(localStorage.getItem(KEYBOARD_KEY) !== "off");
+watch(keyboardShortcuts, (on) => localStorage.setItem(KEYBOARD_KEY, on ? "on" : "off"));
+
 export function useSettings() {
   return {
     turntable,
@@ -101,5 +106,6 @@ export function useSettings() {
     keepPlaying,
     visualizer,
     haptics,
+    keyboardShortcuts,
   };
 }

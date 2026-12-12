@@ -16,6 +16,7 @@ import { useRoute, useRouter } from "vue-router";
 import { formatTime } from "@/format";
 import { hasNext, hasPrevious } from "@/queue";
 import { release } from "@/release";
+import { usePressedKey } from "@/stores/keyboard";
 import { usePlayer } from "@/stores/player";
 import { useSync } from "@/stores/sync";
 import FavoriteSwitch from "./FavoriteSwitch.vue";
@@ -25,6 +26,7 @@ import Platter from "./Platter.vue";
 import Slider from "./Slider.vue";
 
 const { player, state, current, progress, quality } = usePlayer();
+const pressed = usePressedKey();
 const route = useRoute();
 const router = useRouter();
 const onNow = computed(() => route.name === "now");
@@ -112,6 +114,7 @@ const subtitle = computed(() =>
           <FavoriteSwitch kind="song" :item="shown" small vertical />
           <button
             class="tile hero"
+            :class="{ 'is-pressed': pressed === 'toggle' }"
             :aria-label="state.playing ? 'Pause' : 'Play'"
             @click="player.toggle()"
           >
@@ -119,6 +122,7 @@ const subtitle = computed(() =>
           </button>
           <button
             class="tile"
+            :class="{ 'is-pressed': pressed === 'next' }"
             aria-label="Next"
             :disabled="!hasNext(state.queue)"
             @click="player.next()"
@@ -143,7 +147,7 @@ const subtitle = computed(() =>
       <div class="transport" data-sfx="transport">
         <button
           class="tile"
-          :class="{ 'is-on': state.queue.shuffle }"
+          :class="{ 'is-on': state.queue.shuffle, 'is-pressed': pressed === 'shuffle' }"
           aria-label="Shuffle"
           :aria-pressed="state.queue.shuffle"
           @click="player.setShuffle(!state.queue.shuffle)"
@@ -152,6 +156,7 @@ const subtitle = computed(() =>
         </button>
         <button
           class="tile"
+          :class="{ 'is-pressed': pressed === 'previous' }"
           aria-label="Previous"
           :disabled="!hasPrevious(state.queue) && state.position < 1"
           @click="player.previous()"
@@ -160,6 +165,7 @@ const subtitle = computed(() =>
         </button>
         <button
           class="tile hero"
+          :class="{ 'is-pressed': pressed === 'toggle' }"
           :aria-label="state.playing ? 'Pause' : 'Play'"
           @click="player.toggle()"
         >
@@ -167,6 +173,7 @@ const subtitle = computed(() =>
         </button>
         <button
           class="tile"
+          :class="{ 'is-pressed': pressed === 'next' }"
           aria-label="Next"
           :disabled="!hasNext(state.queue)"
           @click="player.next()"
@@ -175,7 +182,7 @@ const subtitle = computed(() =>
         </button>
         <button
           class="tile repeat"
-          :class="{ 'is-on': state.queue.repeat !== 'off' }"
+          :class="{ 'is-on': state.queue.repeat !== 'off', 'is-pressed': pressed === 'repeat' }"
           :aria-label="`Repeat: ${state.queue.repeat}`"
           @click="player.cycleRepeat()"
         >

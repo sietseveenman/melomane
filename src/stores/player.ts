@@ -138,6 +138,21 @@ const progress = computed(() =>
   state.value.duration ? state.value.position / state.value.duration : 0,
 );
 
+/** The volume before muting, restored by the next toggleMute. */
+let unmuted: number | undefined;
+/** Mute (volume 0), or back to the volume before; true when muted now. */
+export function toggleMute(): boolean {
+  const v = player.state.volume;
+  if (v > 0) {
+    unmuted = v;
+    player.setVolume(0);
+    return true;
+  }
+  player.setVolume(unmuted || 1);
+  unmuted = undefined;
+  return false;
+}
+
 /** An analyser on the playing audio, for the now-playing scope; close it when done. */
 export function tapPlayback() {
   return tapAudio(() => elements.find((el) => el === player.element) ?? elements[0]);

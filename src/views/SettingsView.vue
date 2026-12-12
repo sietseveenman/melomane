@@ -23,6 +23,7 @@ import { QUALITIES, type Quality } from "@/audio";
 import { eqPreset } from "@/audio/equaliser";
 import { REPLAY_GAIN_MODES } from "@/audio/replaygain";
 import { HAPTIC_LEVELS, hapticsSupported } from "@/feedback/haptics";
+import { SHORTCUTS } from "@/keyboard/keymap";
 import { useSettings } from "@/stores/settings";
 import { resetTheme, setTheme, useTheme } from "@/stores/theme";
 import { release } from "@/release";
@@ -49,6 +50,7 @@ const {
   replayGain,
   haptics,
   keepPlaying,
+  keyboardShortcuts,
 } = useSettings();
 
 const downloads = useDownloads();
@@ -212,98 +214,129 @@ async function signOut() {
       <h1 class="title-xl">Settings</h1>
     </div>
 
-    <div class="module">
-      <span class="micro ink">Playback</span>
-      <label class="check">
-        <span>
-          <b>Turntable</b>
-          <span class="micro xs">Play and pause spin up and down like a record player</span>
-        </span>
-        <input
-          v-model="turntable"
-          type="checkbox"
-          role="switch"
-          class="switch"
-          :class="{ 'is-on': turntable }"
-          @change="feedback.toggle(turntable)"
-        />
-      </label>
-      <label class="check">
-        <span>
-          <b>Keep playing</b>
-          <span class="micro xs">Add similar songs when the queue runs out</span>
-        </span>
-        <input
-          v-model="keepPlaying"
-          type="checkbox"
-          role="switch"
-          class="switch"
-          :class="{ 'is-on': keepPlaying }"
-          @change="feedback.toggle(keepPlaying)"
-        />
-      </label>
-      <div class="choice">
-        <span>
-          <b>UI sounds</b>
-          <span class="micro xs">Knobs and switches click when you use them.</span>
-        </span>
-        <StopSwitch
-          v-model="uiSounds"
-          label="UI sounds"
-          :options="soundOptions"
-          :on="uiSounds !== 'off'"
-        />
-      </div>
-      <div class="choice">
-        <span>
-          <b>Haptics</b>
-          <span class="micro xs">
-            {{
-              canBuzz
-                ? "Knobs, switches and buttons pulse when you use them."
-                : "This device can't vibrate."
-            }}
+    <!-- Playback and keyboard side by side on wide screens. -->
+    <div class="pair">
+      <div class="module">
+        <span class="micro ink">Playback</span>
+        <label class="check">
+          <span>
+            <b>Turntable</b>
+            <span class="micro xs">Play and pause spin up and down like a record player</span>
           </span>
-        </span>
-        <StopSwitch
-          v-model="haptics"
-          label="Haptics"
-          :options="hapticOptions"
-          :on="canBuzz && haptics !== 'off'"
-        />
-      </div>
-      <div class="choice">
-        <span>
-          <b>Volume levelling</b>
-          <span class="micro xs">
-            ReplayGain from your server: Track evens out every song, Album keeps an album's own
-            quiet and loud parts. Only turns songs down.
+          <input
+            v-model="turntable"
+            type="checkbox"
+            role="switch"
+            class="switch"
+            :class="{ 'is-on': turntable }"
+            @change="feedback.toggle(turntable)"
+          />
+        </label>
+        <label class="check">
+          <span>
+            <b>Keep playing</b>
+            <span class="micro xs">Add similar songs when the queue runs out</span>
           </span>
-        </span>
-        <StopSwitch
-          v-model="replayGain"
-          label="Volume levelling"
-          :options="replayGainOptions"
-          :on="replayGain !== 'off'"
-        />
+          <input
+            v-model="keepPlaying"
+            type="checkbox"
+            role="switch"
+            class="switch"
+            :class="{ 'is-on': keepPlaying }"
+            @change="feedback.toggle(keepPlaying)"
+          />
+        </label>
+        <div class="choice">
+          <span>
+            <b>UI sounds</b>
+            <span class="micro xs">Knobs and switches click when you use them.</span>
+          </span>
+          <StopSwitch
+            v-model="uiSounds"
+            label="UI sounds"
+            :options="soundOptions"
+            :on="uiSounds !== 'off'"
+          />
+        </div>
+        <div class="choice">
+          <span>
+            <b>Haptics</b>
+            <span class="micro xs">
+              {{
+                canBuzz
+                  ? "Knobs, switches and buttons pulse when you use them."
+                  : "This device can't vibrate."
+              }}
+            </span>
+          </span>
+          <StopSwitch
+            v-model="haptics"
+            label="Haptics"
+            :options="hapticOptions"
+            :on="canBuzz && haptics !== 'off'"
+          />
+        </div>
+        <div class="choice">
+          <span>
+            <b>Volume levelling</b>
+            <span class="micro xs">
+              ReplayGain from your server: Track evens out every song, Album keeps an album's own
+              quiet and loud parts. Only turns songs down.
+            </span>
+          </span>
+          <StopSwitch
+            v-model="replayGain"
+            label="Volume levelling"
+            :options="replayGainOptions"
+            :on="replayGain !== 'off'"
+          />
+        </div>
+        <div v-for="s in qualitySettings" :key="s.label" class="choice">
+          <span>
+            <b>{{ s.label }}</b>
+            <span class="micro xs">{{ s.hint }} Opus, kbps.</span>
+          </span>
+          <StopSwitch v-model="s.model.value" :label="s.label" :options="qualityOptions" />
+        </div>
+        <div class="choice">
+          <span>
+            <b>Equaliser</b>
+            <span class="micro xs">{{ eqSummary }} · balance and mono</span>
+          </span>
+          <RouterLink to="/equaliser" class="pill sm eq-open">
+            <span class="led" :class="{ on: equaliser.on }"></span>
+            <Icon name="eq" :size="14" />
+            Open
+          </RouterLink>
+        </div>
       </div>
-      <div v-for="s in qualitySettings" :key="s.label" class="choice">
-        <span>
-          <b>{{ s.label }}</b>
-          <span class="micro xs">{{ s.hint }} Opus, kbps.</span>
-        </span>
-        <StopSwitch v-model="s.model.value" :label="s.label" :options="qualityOptions" />
+
+      <div class="module">
+        <span class="micro ink">Keyboard</span>
+        <label class="check">
+          <span>
+            <b>Keyboard shortcuts</b>
+            <span class="micro xs">Control playback from a keyboard, on any page</span>
+          </span>
+          <input
+            v-model="keyboardShortcuts"
+            type="checkbox"
+            role="switch"
+            class="switch"
+            :class="{ 'is-on': keyboardShortcuts }"
+            @change="feedback.toggle(keyboardShortcuts)"
+          />
+        </label>
+        <dl class="facts shortcuts" :class="{ off: !keyboardShortcuts }">
+          <template v-for="s in SHORTCUTS" :key="s.does">
+            <dt>
+              <kbd v-for="k in s.keys" :key="k">{{ k }}</kbd>
+            </dt>
+            <dd class="micro">{{ s.does }}</dd>
+          </template>
+        </dl>
       </div>
     </div>
-
-    <RouterLink to="/equaliser" class="module eq-link">
-      <span>
-        <b>Equaliser</b>
-        <span class="micro xs">{{ eqSummary }} · balance and mono</span>
-      </span>
-      <span class="led" :class="{ on: equaliser.on }"></span>
-      <Icon name="eq" />
-    </RouterLink>
 
     <section class="theme" aria-labelledby="theme-title">
       <div class="theme-head">
@@ -780,21 +813,52 @@ async function signOut() {
   outline: 2px solid var(--hero);
   outline-offset: 2px;
 }
-/* The row that opens the equaliser page. */
-.eq-link {
-  flex-direction: row;
+/* Playback and keyboard: stacked, then two columns of a module's width each. */
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 560px);
+  gap: 18px;
+  align-items: start;
+}
+@container dev (min-width: 900px) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 560px));
+  }
+}
+/* The keyboard shortcuts: keycaps left, what they do right. Faded while off. */
+.shortcuts {
   align-items: center;
-  gap: 12px;
-  color: inherit;
+  transition: opacity 0.2s ease;
+}
+.shortcuts.off {
+  opacity: 0.45;
+}
+.shortcuts dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.shortcuts dd {
+  font-size: 12px;
+}
+kbd {
+  min-width: 24px;
+  padding: 3px 7px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: linear-gradient(155deg, var(--tile-a), var(--tile-b));
+  box-shadow: var(--raise-sm);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-align: center;
+  color: var(--charcoal);
+}
+/* The button that opens the equaliser page; its LED shows whether the EQ is on. */
+.choice .eq-open {
+  flex: none;
+  align-self: center;
+  gap: 6px;
   text-decoration: none;
-}
-.eq-link > span:first-child {
-  flex: 1;
-  min-width: 0;
-}
-.eq-link b {
-  display: block;
-  font-size: 13px;
 }
 /* ---- theme ---- */
 .theme {
