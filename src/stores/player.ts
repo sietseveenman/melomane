@@ -8,13 +8,20 @@ import { FLAT, isNeutral, routeSound, type SoundChain } from "@/audio/equaliser"
 import { replayGain as replayGainOf } from "@/audio/replaygain";
 import { currentTrack } from "@/queue";
 import { localUrl, storedSong } from "./downloads";
+import { useNetwork } from "./network";
 import { useSession } from "./session";
 import { useSettings } from "./settings";
 
 const VOLUME_KEY = "melomane.volume";
 
 const { client } = useSession();
-const { turntable, streamQuality, equaliser, replayGain, mono, balance } = useSettings();
+const { turntable, streamQuality, cellularQuality, equaliser, replayGain, mono, balance, trim } =
+  useSettings();
+const { cellular } = useNetwork();
+/** The stream quality for the connection we're on now. */
+const streamQualityNow = computed(() =>
+  cellular.value ? cellularQuality.value : streamQuality.value,
+);
 interface LoadInfo {
   quality: Quality;
   offline: boolean;
@@ -37,8 +44,9 @@ function noteLoad(song: Song, info: LoadInfo) {
 const objectUrls = new Set<string>();
 
 function stream(song: Song) {
-  noteLoad(song, { quality: streamQuality.value, offline: false });
-  return client.value!.streamUrl(song.id, requestParams(streamQuality.value));
+  const quality = streamQualityNow.value;
+  noteLoad(song, { quality, offline: false });
+  return client.value!.streamUrl(song.id, requestParams(quality));
 }
 
 /** A stored download when there is one, else a stream. */
@@ -68,12 +76,13 @@ for (const audio of elements) {
 }
 elements[0].volume = Number(localStorage.getItem(VOLUME_KEY) ?? 1);
 
-// EQ, mono and balance route the elements through Web Audio only once one is in use
+// EQ, trim, mono and balance route the elements through Web Audio only once one is in use
 // (src/audio/equaliser.ts); from then on they stay routed, neutral when set back.
 let chain: SoundChain | undefined;
 watch(
   () => ({
     gains: equaliser.value.on ? equaliser.value.gains : FLAT,
+    trim: trim.value,
     mono: mono.value,
     balance: balance.value,
   }),
@@ -119,7 +128,7 @@ const current = computed(() => currentTrack(state.value.queue));
 const quality = computed(() => {
   if (!current.value) return "";
   const { quality, offline } = loadInfo.value.get(current.value.id) ?? {
-    quality: streamQuality.value,
+    quality: streamQualityNow.value,
     offline: false,
   };
   const what = describePlayback(current.value, quality);
@@ -128,6 +137,21 @@ const quality = computed(() => {
 const progress = computed(() =>
   state.value.duration ? state.value.position / state.value.duration : 0,
 );
+
+/** The volume before muting, restored by the next toggleMute. */
+let unmuted: number | undefined;
+/** Mute (volume 0), or back to the volume before; true when muted now. */
+export function toggleMute(): boolean {
+  const v = player.state.volume;
+  if (v > 0) {
+    unmuted = v;
+    player.setVolume(0);
+    return true;
+  }
+  player.setVolume(unmuted || 1);
+  unmuted = undefined;
+  return false;
+}
 
 /** An analyser on the playing audio, for the now-playing scope; close it when done. */
 export function tapPlayback() {

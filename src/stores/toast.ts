@@ -3,14 +3,17 @@
 import { ref } from "vue";
 
 const message = ref("");
+/** Whether the toast shows. Separate from the text, which stays while it fades out. */
+const visible = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 export function toast(text: string, ms = 2200) {
   message.value = text;
+  visible.value = true;
   clearTimeout(timer);
-  timer = setTimeout(() => (message.value = ""), ms);
+  timer = setTimeout(() => (visible.value = false), ms);
 }
 
 export function useToast() {
-  return { message };
+  return { message, visible };
 }

@@ -42,6 +42,8 @@
   --olive: #7d8450;
   --teal: #2f6f6a;
   --charcoal: #252422;
+  /* text and marks on a charcoal fill (the dark tone flips charcoal light, and this dark) */
+  --on-charcoal: #f5f2e8;
   --obsidian: #1c1b19;
 
   /* hero accent (bench panel can swap) */
@@ -408,7 +410,9 @@ p {
   --draw: 360deg;
   animation: none;
 }
-.tile:active,
+/* .is-pressed: held down from the keyboard (src/stores/keyboard.ts). */
+.tile:active:not(:disabled, [aria-disabled="true"]),
+.tile.is-pressed:not(:disabled),
 .tile.is-on {
   transform: translateY(1px);
   box-shadow: var(--inset-md);
@@ -455,7 +459,8 @@ p {
   height: 58px;
 }
 .tile.is-on .disc,
-.tile:active .disc {
+.tile.is-pressed:not(:disabled) .disc,
+.tile:active:not(:disabled, [aria-disabled="true"]) .disc {
   box-shadow: var(--inset-sm);
 }
 
@@ -466,7 +471,7 @@ p {
   padding: 0;
   color: var(--charcoal);
 }
-.rkey:active,
+.rkey:active:not(:disabled, [aria-disabled="true"]),
 .rkey.is-on {
   box-shadow: var(--inset-sm);
 }
@@ -485,7 +490,8 @@ p {
     calc(5px * var(--relief)) calc(6px * var(--relief)) calc(14px * var(--relief)) var(--hero-glow),
     inset 0 1px 1px rgba(255, 255, 255, 0.45);
 }
-.hero:active,
+.hero:active:not(:disabled, [aria-disabled="true"]),
+.hero.is-pressed:not(:disabled),
 .hero.is-on {
   box-shadow:
     inset 3px 3px 7px rgba(0, 0, 0, 0.35),
@@ -543,7 +549,7 @@ p {
   white-space: nowrap;
   transition: all 0.14s ease;
 }
-.pill:active,
+.pill:active:not(:disabled, [aria-disabled="true"]),
 .pill.is-on {
   background: var(--groove);
   color: var(--hero-dark);
@@ -698,7 +704,7 @@ html.is-playing .led.play {
   background: var(--tangerine);
 }
 .brand-mark span:nth-child(3) {
-  background: #eceae3;
+  background: var(--on-charcoal);
 }
 .brand-mark span:nth-child(4) {
   background: var(--muted);
@@ -918,6 +924,18 @@ html.is-playing .led.play {
   align-items: center;
   gap: 8px;
   padding: 12px 8px;
+}
+.knob-unit .val {
+  font: 700 11px var(--font-mono);
+  color: var(--ink);
+  text-align: center;
+}
+/* Knob units side by side, equally wide. */
+.knob-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 
 /* =========================================================================
@@ -1836,7 +1854,7 @@ html[data-spin="0"] .platter .disc-face {
   left: 50%;
   z-index: 10002;
   background: var(--charcoal);
-  color: #f5f2e8;
+  color: var(--on-charcoal);
   font-family: var(--font-mono);
   font-size: 11px;
   letter-spacing: 0.06em;

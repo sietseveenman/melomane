@@ -17,8 +17,16 @@ import "./styles/tactile.css";
 import { installButtonSounds } from "./feedback";
 
 createApp(App).use(router).mount("#app");
+// A navigation in flight, so a header link's up sound can wait to see it latch (.is-on).
+let navigation: Promise<void> = Promise.resolve();
+let navigated = () => {};
+router.beforeEach(() => {
+  navigation = new Promise((r) => (navigated = r));
+});
+router.afterEach(() => navigated());
+router.onError(() => navigated());
 // Buttons click like keys (src/feedback); knobs and switches make their own sounds.
-installButtonSounds();
+installButtonSounds(document, { settled: () => navigation });
 
 // App shell cache for offline starts (src/pwa/sw.js). Builds only: in dev it would
 // serve stale modules.

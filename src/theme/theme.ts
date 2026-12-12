@@ -74,6 +74,7 @@ export const TONES = {
     "--ink-2": "#b3afa3",
     "--muted": "#8f8b80",
     "--charcoal": "#ece8dc",
+    "--on-charcoal": "#262522",
     // The player bar's quality label: the hero's dark shade is too dim here.
     "--quality": "var(--muted)",
   },

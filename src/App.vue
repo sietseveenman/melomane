@@ -12,15 +12,19 @@ import { usePlayer } from "@/stores/player";
 import { useSession } from "@/stores/session";
 import { useTheme } from "@/stores/theme";
 import { useToast } from "@/stores/toast";
-import { closeTrackMenu } from "@/stores/trackMenu";
+import { installKeyboardShortcuts } from "@/stores/keyboard";
+import { useSettings } from "@/stores/settings";
+import { closeTrackMenu, useTrackMenu } from "@/stores/trackMenu";
 
 const { isLoggedIn } = useSession();
 const { player, state, current } = usePlayer();
-const { message } = useToast();
+const { message, visible } = useToast();
 const router = useRouter();
 const route = useRoute();
 const dialog = useDialog();
 const theme = useTheme();
+const trackMenu = useTrackMenu();
+const { keyboardShortcuts } = useSettings();
 
 // LEDs and the play/pause icon in tactile.css key off html.is-playing.
 watchEffect(() => document.documentElement.classList.toggle("is-playing", state.value.playing));
@@ -82,11 +86,14 @@ document.addEventListener("pointerover", (e) => {
   el.style.setProperty("--start", `${Math.round(Math.random() * 360)}deg`);
 });
 
-window.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape") return;
-  // The dialog sits on top: Escape closes only it.
-  if (dialog.state.value) return closeDialog();
-  closeTrackMenu();
+// Escape closes the dialog or track menu; playback keys work while neither is open.
+installKeyboardShortcuts({
+  active: () =>
+    keyboardShortcuts.value &&
+    isLoggedIn.value &&
+    route.name !== "login" &&
+    !dialog.state.value &&
+    !trackMenu.state.value,
 });
 </script>
 
@@ -114,7 +121,7 @@ window.addEventListener("keydown", (e) => {
     <PlayerBar v-if="isLoggedIn && route.name !== 'login'" />
     <TrackMenu />
     <AppDialog />
-    <div class="toast" :class="{ 'is-on': message }" role="status" aria-live="polite">
+    <div class="toast" :class="{ 'is-on': visible }" role="status" aria-live="polite">
       {{ message }}
     </div>
   </div>
