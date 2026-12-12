@@ -12,6 +12,7 @@ import {
   crossesDetent,
   detentVoice,
   isKeyKind,
+  keyUpVoice,
   keyVoice,
   type KeyKind,
   snapVoice,
@@ -57,27 +58,50 @@ export const feedback = {
     if (soundOn()) play(keyVoice(kind));
     buzz("key", haptics.value);
   },
+  /** A button released, springing back up: quieter than the press, and no buzz. */
+  keyUp(kind: KeyKind = "standard") {
+    if (soundOn()) play(keyUpVoice(kind));
+  },
 };
 
 /** What counts as a button: real ones, and links and elements dressed as one. */
 const KEYS = "button, a.pill, a.tile, [role='button']";
 
-/** The button under `target` that should sound, or null. */
+/** A button that stays down (latched) shows it with `.is-on`. */
+const LATCHED = ".is-on";
+
+/** The button under `target` that should sound, or null: not a switch, not disabled. */
 function soundingKey(target: EventTarget | null): HTMLElement | null {
   const el = (target as Element | null)?.closest?.<HTMLElement>(KEYS);
   if (!el || el.matches("[role='switch'], :disabled, [aria-disabled='true']")) return null;
   return el.closest<HTMLElement>("[data-sfx]")?.dataset.sfx === "off" ? null : el;
 }
 
-function pressKey(el: HTMLElement) {
+function keyKind(el: HTMLElement): KeyKind {
   const tagged = el.closest<HTMLElement>("[data-sfx]")?.dataset.sfx;
-  feedback.key(isKeyKind(tagged) ? tagged : el.matches(".hero") ? "accent" : "standard");
+  return isKeyKind(tagged) ? tagged : el.matches(".hero") ? "accent" : "standard";
+}
+
+/** Longest to wait for a navigation before deciding whether a key stayed down. */
+const SETTLE_MS = 150;
+
+const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+export interface ButtonSoundOptions {
+  /**
+   * Resolves once whatever the press set off has shown on screen: a router navigation,
+   * whose links only get `.is-on` once the (lazy) view has loaded.
+   */
+  settled?: () => Promise<void>;
 }
 
 /**
- * Every button sounds like a key the moment it goes down, like a real key: on pointerdown
- * (primary button) or on Enter/Space keydown. A click without a press before it (a screen
- * reader, `el.click()`) still sounds, once. Listeners are in the capture phase so buttons
+ * Every button sounds like a key: a press the moment it goes down, on pointerdown (primary
+ * button) or Enter/Space keydown, and a quieter one when it comes back up (pointerup or
+ * keyup). A button already down (`.is-on`) has no travel left, so its press is silent; it
+ * sounds only if the press releases it. A button down after its press (it has `.is-on` once
+ * the press has taken effect) makes no up sound. A click without a press before it (a screen reader,
+ * `el.click()`) sounds once, as a press. Listeners are in the capture phase so buttons
  * that stop propagation still sound.
  *
  * - `data-sfx="off"` on a button or an ancestor: silent. For controls with a sound of their
@@ -85,14 +109,31 @@ function pressKey(el: HTMLElement) {
  * - `data-sfx="accent"` / `"transport"`: a lower key. Without it, `.hero` buttons sound
  *   as accent keys.
  */
-export function installButtonSounds(root: Document | HTMLElement = document) {
+export function installButtonSounds(
+  root: Document | HTMLElement = document,
+  { settled = () => Promise.resolve() }: ButtonSoundOptions = {},
+) {
   const opts = { capture: true, passive: true } as const;
-  /** The button that already sounded on its way down; its click stays silent. */
+  /** The button held down right now (sounded on its way down; its click stays silent). */
+  let held: HTMLElement | null = null;
+  /** The button whose press already sounded, until its click arrives. */
   let pressed: HTMLElement | null = null;
 
   const down = (el: HTMLElement | null) => {
-    pressed = el;
-    if (el) pressKey(el);
+    held = pressed = el;
+    if (el && !el.matches(LATCHED)) feedback.key(keyKind(el));
+  };
+
+  const up = async () => {
+    const el = held;
+    held = null;
+    if (!el) return;
+    const kind = keyKind(el);
+    // Let the click (same task as pointerup) run, Vue render, and any navigation land.
+    await nextFrame();
+    await Promise.race([settled(), new Promise((r) => setTimeout(r, SETTLE_MS))]);
+    await nextFrame();
+    if (!el.matches(LATCHED)) feedback.keyUp(kind);
   };
 
   root.addEventListener(
@@ -103,6 +144,10 @@ export function installButtonSounds(root: Document | HTMLElement = document) {
     },
     opts,
   );
+  // Cancelled too: a touch that turns into a scroll still lets the key come back up.
+  for (const type of ["pointerup", "pointercancel"]) {
+    root.addEventListener(type, () => void up(), opts);
+  }
   root.addEventListener(
     "keydown",
     (e: Event) => {
@@ -112,12 +157,19 @@ export function installButtonSounds(root: Document | HTMLElement = document) {
     opts,
   );
   root.addEventListener(
+    "keyup",
+    (e: Event) => {
+      if (e instanceof KeyboardEvent && (e.key === "Enter" || e.key === " ")) void up();
+    },
+    opts,
+  );
+  root.addEventListener(
     "click",
     (e) => {
       const el = soundingKey(e.target);
       const already = el !== null && el === pressed;
       pressed = null;
-      if (el && !already) pressKey(el);
+      if (el && !already && !el.matches(LATCHED)) feedback.key(keyKind(el));
     },
     opts,
   );

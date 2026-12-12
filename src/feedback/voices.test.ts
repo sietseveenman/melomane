@@ -5,6 +5,8 @@ import {
   detentVoice,
   isKeyKind,
   KEY_PITCH,
+  KEY_UP_LEVEL,
+  keyUpVoice,
   keyVoice,
   NOISE_VARIANTS,
   snapVoice,
@@ -81,6 +83,13 @@ describe("voices", () => {
     expect(key("accent").thud!.from).toBeLessThan(std.thud!.from);
     expect(key("transport").thud!.from).toBeLessThan(key("accent").thud!.from);
     expect(key("transport").freq / std.freq).toBeCloseTo(KEY_PITCH.transport);
+  });
+  it("key up: the press at 60%, a touch higher", () => {
+    const down = keyVoice("standard", fixed(0.5));
+    const up = keyUpVoice("standard", fixed(0.5));
+    expect(up.gain).toBeCloseTo(down.gain * KEY_UP_LEVEL);
+    expect(up.thud!.gain).toBeCloseTo(down.thud!.gain * KEY_UP_LEVEL);
+    expect(up.freq).toBeGreaterThan(down.freq);
   });
   it("key kinds come from data-sfx, nothing else", () => {
     for (const k of ["standard", "accent", "transport"]) expect(isKeyKind(k)).toBe(true);

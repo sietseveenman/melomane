@@ -89,3 +89,24 @@ export function keyVoice(kind: KeyKind = "standard", random: Random = Math.rando
   const thud = { from: 215 * pitch, to: 62 * pitch, sweep: 0.048, decay: 0.052 };
   return { ...click, thud: { ...thud, gain: KEY_THUD_GAIN * jitter(random, 0.12) } };
 }
+
+/** How loud a key coming back up is, relative to it going down. */
+export const KEY_UP_LEVEL = 0.4;
+/** A key coming back up sits a little higher than it went down. */
+const KEY_UP_PITCH = 1.08;
+
+/** A button released (springing back up): the press, quieter and a touch higher. */
+export function keyUpVoice(kind: KeyKind = "standard", random: Random = Math.random): Voice {
+  const v = keyVoice(kind, random);
+  return {
+    ...v,
+    freq: v.freq * KEY_UP_PITCH,
+    gain: v.gain * KEY_UP_LEVEL,
+    thud: v.thud && {
+      ...v.thud,
+      from: v.thud.from * KEY_UP_PITCH,
+      to: v.thud.to * KEY_UP_PITCH,
+      gain: v.thud.gain * KEY_UP_LEVEL,
+    },
+  };
+}
