@@ -84,6 +84,7 @@ You'll need Node.js (see `.node-version`), pnpm, and a Navidrome server to sign 
 ```sh
 pnpm install
 pnpm dev          # dev server
+pnpm dev:devices  # dev server, opening phone/tablet/desktop side by side (dev/devices.html)
 pnpm test         # unit tests
 pnpm check        # lint, format check and type check
 pnpm build        # type check and production build into dist/

@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev",
+    "dev:devices": "vp dev --open /dev/devices.html",
     "build": "vue-tsc -b && vp build",
     "preview": "vp preview",
     "check": "vp check && vue-tsc -b",

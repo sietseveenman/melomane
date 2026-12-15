@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>melomane · devices</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <!--
+      Dev-only bench: the app in several form factors side by side, with their routes kept in
+      sync (dev/devices.ts). Served by `pnpm dev` at /dev/devices.html; not part of the build,
+      whose only input is index.html.
+    -->
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #1b1c1f;
+        --panel: #25262a;
+        --line: #3a3b40;
+        --text: #e6e4de;
+        --muted: #8d8c88;
+        --accent: #e8a33c;
+        font:
+          13px/1.4 system-ui,
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--bg);
+        color: var(--text);
+      }
+      body {
+        display: grid;
+        grid-template-rows: auto 1fr;
+      }
+
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 12px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--line);
+      }
+      .bar h1 {
+        margin: 0 6px 0 0;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .route {
+        flex: 1;
+        min-width: 0;
+        max-width: 520px;
+        padding: 5px 9px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          12px ui-monospace,
+          monospace;
+      }
+      .route:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: -1px;
+      }
+      .pickers {
+        display: flex;
+        gap: 4px;
+        margin-left: auto;
+      }
+      button {
+        padding: 5px 10px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: transparent;
+        color: var(--muted);
+        font: inherit;
+        cursor: pointer;
+      }
+      select {
+        margin: 0 6px 0 -1px;
+        padding: 5px 6px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--bg);
+        color: var(--text);
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover {
+        color: var(--text);
+      }
+      button[aria-pressed="true"] {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .stage {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--gap);
+        padding: var(--pad);
+        overflow: hidden;
+        --gap: 40px;
+        --pad: 24px;
+      }
+      .empty {
+        color: var(--muted);
+      }
+
+      /* A form factor: its box takes the scaled size; the device inside is drawn at full
+         size and scaled from the top left corner. */
+      .slot {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+      }
+      .box {
+        position: relative;
+      }
+      .device {
+        position: absolute;
+        top: 0;
+        left: 0;
+        transform-origin: 0 0;
+      }
+      .device iframe {
+        display: block;
+        border: 0;
+        background: #000;
+      }
+      /* The screen: system bars (phones) around the app's viewport, the iframe. */
+      .screen {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background: #000;
+      }
+
+      /* System bars, drawn at the phone's CSS px. Colours come from the app (devices.ts):
+         the status bar takes its theme-color, as the phone's does. */
+      .status {
+        position: relative;
+        display: flex;
+        align-items: center;
+        flex: none;
+        background: var(--status-bg, #000);
+        color: var(--status-fg, #fff);
+        font-family: Roboto, system-ui, sans-serif;
+        transition: background-color 0.2s;
+      }
+      .status .clock {
+        font-variant-numeric: tabular-nums;
+      }
+      .status .icons {
+        display: flex;
+        align-items: center;
+        margin-left: auto;
+      }
+      .status svg {
+        display: block;
+        fill: currentColor;
+      }
+      .battery {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+      }
+      .battery::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        background: currentColor;
+        opacity: 0.6;
+      }
+      .cutout {
+        position: absolute;
+        left: 50%;
+        background: #000;
+        transform: translateX(-50%);
+      }
+      .nav {
+        position: relative;
+        flex: none;
+        background: var(--nav-bg, #000);
+      }
+      .nav::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        bottom: 50%;
+        border-radius: 3px;
+        background: var(--nav-fg, #fff);
+        transform: translate(-50%, 50%);
+      }
+
+      /* Android (Fairphone, Pixel, Galaxy): measured on a Fairphone (Gen. 6+) screenshot. */
+      .android .status {
+        padding: 0 27px 0 19px;
+        font-size: 19px;
+        font-weight: 500;
+      }
+      .android .icons {
+        gap: 7px;
+      }
+      .android .net {
+        font-size: 18px;
+        font-weight: 700;
+      }
+      .android .battery {
+        width: 27px;
+        height: 15px;
+        margin-right: 3px;
+        border-radius: 4px;
+        background: linear-gradient(
+          to right,
+          currentColor var(--charge),
+          color-mix(in srgb, currentColor 45%, transparent) var(--charge)
+        );
+        color: inherit;
+        font-size: 12px;
+      }
+      .android .battery span {
+        color: var(--status-bg, #000);
+      }
+      .android .battery::after {
+        right: -4px;
+        width: 2px;
+        height: 6px;
+        margin-top: -3px;
+        border-radius: 0 1px 1px 0;
+      }
+      .android .cutout {
+        top: calc(50% - 6px);
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        box-shadow: 0 0 0 1.5px #1c1c1e;
+      }
+      .android .nav::after {
+        width: 108px;
+        height: 4px;
+      }
+
+      /* iPhone: Dynamic Island. */
+      .ios .status {
+        padding: 8px 30px 0 50px;
+        font-family: -apple-system, system-ui, sans-serif;
+        font-size: 17px;
+        font-weight: 600;
+      }
+      .ios .icons {
+        gap: 6px;
+      }
+      .ios .battery {
+        width: 25px;
+        height: 12px;
+        border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+        border-radius: 4px;
+        padding: 1px;
+      }
+      .ios .battery span {
+        align-self: stretch;
+        width: var(--charge);
+        margin-right: auto;
+        border-radius: 2px;
+        background: currentColor;
+        font-size: 0;
+      }
+      .ios .battery::after {
+        right: -4px;
+        width: 2px;
+        height: 4px;
+        margin-top: -2px;
+        border-radius: 0 1px 1px 0;
+      }
+      .ios .cutout {
+        top: 11px;
+        width: 125px;
+        height: 37px;
+        border-radius: 19px;
+      }
+      .ios .nav::after {
+        width: 134px;
+        height: 5px;
+        bottom: 8px;
+        transform: translateX(-50%);
+      }
+
+      .label {
+        color: var(--muted);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .label b {
+        color: var(--text);
+        font-weight: 500;
+      }
+
+      /* Phone: thin bezel, side buttons. */
+      .device.phone {
+        padding: 14px;
+        border-radius: 58px;
+        background: #0c0c0d;
+        box-shadow:
+          0 0 0 2px #4a4b50,
+          0 30px 60px rgb(0 0 0 / 0.5);
+      }
+      .device.phone .screen {
+        border-radius: 44px;
+      }
+      .device.phone::before,
+      .device.phone::after {
+        content: "";
+        position: absolute;
+        width: 4px;
+        border-radius: 2px;
+        background: #4a4b50;
+      }
+      .device.phone::before {
+        left: -5px;
+        top: 160px;
+        height: 110px;
+        box-shadow: 0 -60px 0 -20px #4a4b50;
+      }
+      .device.phone::after {
+        right: -5px;
+        top: 200px;
+        height: 90px;
+      }
+
+      /* Tablet: even bezel with a camera dot. */
+      .device.tablet {
+        padding: 24px;
+        border-radius: 42px;
+        background: #0c0c0d;
+        box-shadow:
+          0 0 0 2px #4a4b50,
+          0 30px 60px rgb(0 0 0 / 0.5);
+      }
+      .device.tablet .screen {
+        border-radius: 18px;
+      }
+      .device.tablet::before {
+        content: "";
+        position: absolute;
+        top: 9px;
+        left: 50%;
+        width: 7px;
+        height: 7px;
+        margin-left: -3.5px;
+        border-radius: 50%;
+        background: #2a2b30;
+      }
+
+      /* Desktop: a browser window. */
+      .device.desktop {
+        border-radius: 12px;
+        overflow: hidden;
+        background: #2b2c31;
+        box-shadow:
+          0 0 0 1px #4a4b50,
+          0 30px 60px rgb(0 0 0 / 0.5);
+      }
+      .chrome {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 14px;
+      }
+      .chrome i {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #ff5f57;
+      }
+      .chrome i:nth-child(2) {
+        background: #febc2e;
+      }
+      .chrome i:nth-child(3) {
+        background: #28c840;
+      }
+      .chrome span {
+        flex: 0 1 600px;
+        margin: 0 auto;
+        padding: 5px 12px;
+        border-radius: 7px;
+        background: #1e1f23;
+        color: var(--muted);
+        font:
+          13px ui-monospace,
+          monospace;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="bar">
+      <h1>melomane · devices</h1>
+      <input class="route" aria-label="Route" spellcheck="false" />
+      <button class="reload" title="Reload every device">Reload</button>
+      <div class="pickers" role="group" aria-label="Form factors"></div>
+    </header>
+    <main class="stage"></main>
+    <script type="module" src="./devices.ts"></script>
+  </body>
+</html>
