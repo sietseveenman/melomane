@@ -724,7 +724,8 @@ html.is-playing .led.play {
   display: flex;
   align-items: center;
   cursor: pointer;
-  touch-action: none;
+  /* Let a swipe across the slider scroll the page (pointercancel), see Slider.vue. */
+  touch-action: pan-y;
   --v: 0.35;
 }
 .slider .groove {
@@ -782,6 +783,7 @@ html.is-playing .led.play {
 }
 /* vertical: fills from the bottom (Slider's `vertical`) */
 .slider.vertical {
+  touch-action: pan-x;
   width: 22px;
   height: 120px;
   flex-direction: column;
@@ -1045,7 +1047,7 @@ html.is-playing .led.play {
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.06em;
-  padding: 6px 10px;
+  padding: 4px 8px;
   border-radius: calc(8px * var(--r));
   background: #272623;
   color: #a5a195;

@@ -27,7 +27,7 @@ const props = defineProps<{ demo?: boolean; minimal?: boolean }>();
 
 const { state } = usePlayer();
 const { visualizer } = useSettings();
-const visualizerLabel = { bars: "Bars", wave: "Wave", meter: "Meter" } as const;
+const visualizerLabel = { bars: "Bars", wave: "Wave" } as const;
 
 type Source = "live" | "sim" | "off";
 const canvas = ref<HTMLCanvasElement>();
@@ -225,10 +225,7 @@ onBeforeUnmount(() => stop());
 }
 @container dev (max-width: 520px) {
   .screen {
-    height: 400px;
-  }
-  .crt-cells {
-    --cells: 2;
+    height: 280px;
   }
 }
 </style>

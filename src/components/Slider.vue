@@ -2,6 +2,10 @@
 // Recessed slider. Shows `value` (0..1); while dragging it follows the
 // pointer and emits `change` once on release, so seeking doesn't spam the audio element;
 // `input` follows the drag, for live controls (volume). `vertical` runs bottom to top.
+// Touch doesn't grab on contact: a finger that lands on the slider at the start of a
+// scroll must not seek. The page may pan across the slider (touch-action in tactile.css),
+// which cancels the pointer; the drag starts only once the finger moves along the slider,
+// and a tap without movement still jumps to where it landed.
 import { computed, ref } from "vue";
 
 const {
@@ -14,6 +18,10 @@ const emit = defineEmits<{ change: [value: number]; input: [value: number] }>();
 
 const el = ref<HTMLElement>();
 const dragging = ref<number>();
+/** A touch that landed but hasn't moved along the slider yet: where it started. */
+let pending: { x: number; y: number } | undefined;
+/** How far (px) a touch moves along the slider before it counts as a drag. */
+const SLOP = 6;
 const shown = computed(() => dragging.value ?? value);
 
 function at(e: PointerEvent) {
@@ -27,14 +35,29 @@ function drag(v: number) {
 }
 function down(e: PointerEvent) {
   el.value!.setPointerCapture(e.pointerId);
-  drag(at(e));
+  if (e.pointerType === "touch") pending = { x: e.clientX, y: e.clientY };
+  else drag(at(e));
 }
 function move(e: PointerEvent) {
-  if (dragging.value !== undefined) drag(at(e));
+  if (pending) {
+    const along = vertical ? e.clientY - pending.y : e.clientX - pending.x;
+    if (Math.abs(along) < SLOP) return;
+    pending = undefined;
+  }
+  if (dragging.value !== undefined || e.pointerType === "touch") drag(at(e));
 }
-function up() {
+function up(e: PointerEvent) {
+  if (pending) {
+    // A tap: jump to where it landed.
+    pending = undefined;
+    drag(at(e));
+  }
   if (dragging.value === undefined) return;
   emit("change", dragging.value);
+  dragging.value = undefined;
+}
+function cancel() {
+  pending = undefined;
   dragging.value = undefined;
 }
 function key(e: KeyboardEvent) {
@@ -61,7 +84,7 @@ function key(e: KeyboardEvent) {
     @pointerdown="down"
     @pointermove="move"
     @pointerup="up"
-    @pointercancel="dragging = undefined"
+    @pointercancel="cancel"
     @keydown="key"
   >
     <div class="groove"><div class="fill"></div></div>
