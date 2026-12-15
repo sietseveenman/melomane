@@ -10,7 +10,7 @@
 // - Pressing play in one frame pauses the others, as if their headphones were unplugged.
 // - Phones get their system bars (status bar with the camera cutout, gesture bar), which
 //   take their height from the app's viewport as on the real thing. Phones and tablets hide
-//   scrollbars, as touch screens do.
+//   scrollbars, as touch screens do, and answer pointer/hover media queries as one would.
 //
 // It reaches into the frames from outside, so the app needs no changes for it.
 
@@ -195,6 +195,7 @@ function instrument(frame: Frame) {
     const style = win.document.createElement("style");
     style.textContent = "* { scrollbar-width: none !important; }";
     win.document.head.append(style);
+    emulateTouch(win);
   }
 
   // vue-router calls history.pushState/replaceState on the History object it took from the
@@ -222,6 +223,64 @@ function instrument(frame: Frame) {
   };
 
   followed(frame, "replace");
+}
+
+// --- Touch -----------------------------------------------------------------------------
+
+/**
+ * A pointer/hover media query as a touch screen would answer it, written so this (mouse)
+ * machine answers it that way: fine ↔ coarse, hover ↔ none. An iframe can't be given its
+ * own media features, so the queries change instead.
+ */
+function touchQuery(query: string) {
+  return query.replace(
+    /\(\s*(any-pointer|pointer|any-hover|hover)\s*(?::\s*(fine|coarse|hover|none)\s*)?\)/g,
+    (all, feature: string, value?: string) => {
+      if (feature.endsWith("pointer")) {
+        if (value === "fine") return `(${feature}: coarse)`;
+        if (value === "coarse") return `(${feature}: fine)`;
+        return all; // (pointer), (pointer: none): the same on both
+      }
+      if (value === "none") return `(${feature})`;
+      return `(${feature}: none)`; // (hover), (hover: hover)
+    },
+  );
+}
+
+/**
+ * Make the frame's pointer and hover media queries answer as on a touch screen: in its
+ * stylesheets (again whenever Vite adds or hot-updates one) and in matchMedia.
+ */
+function emulateTouch(win: Window & typeof globalThis) {
+  const done = new WeakSet<CSSRule>();
+  const rewrite = (rules: CSSRuleList) => {
+    for (const rule of rules) {
+      if (rule instanceof win.CSSMediaRule && !done.has(rule)) {
+        done.add(rule);
+        const touched = touchQuery(rule.media.mediaText);
+        if (touched !== rule.media.mediaText) rule.media.mediaText = touched;
+      }
+      if ("cssRules" in rule) rewrite((rule as CSSGroupingRule).cssRules);
+    }
+  };
+  const sweep = () => {
+    for (const sheet of win.document.styleSheets) {
+      try {
+        rewrite(sheet.cssRules);
+      } catch {
+        // a cross-origin sheet: out of reach
+      }
+    }
+  };
+  sweep();
+  new win.MutationObserver(sweep).observe(win.document.head, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  });
+
+  const matchMedia = win.matchMedia.bind(win);
+  win.matchMedia = (query: string) => matchMedia(touchQuery(query));
 }
 
 // --- Route sync ----------------------------------------------------------------------
