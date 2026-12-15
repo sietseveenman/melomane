@@ -258,22 +258,16 @@ async function signOut() {
             :on="uiSounds !== 'off'"
           />
         </div>
-        <div class="choice">
+        <div v-if="canBuzz" class="choice">
           <span>
             <b>Haptics</b>
-            <span class="micro xs">
-              {{
-                canBuzz
-                  ? "Knobs, switches and buttons pulse when you use them."
-                  : "This device can't vibrate."
-              }}
-            </span>
+            <span class="micro xs">Knobs, switches and buttons pulse when you use them.</span>
           </span>
           <StopSwitch
             v-model="haptics"
             label="Haptics"
             :options="hapticOptions"
-            :on="canBuzz && haptics !== 'off'"
+            :on="haptics !== 'off'"
           />
         </div>
         <div class="choice">
