@@ -609,6 +609,43 @@ reloadButton.addEventListener("click", () => {
   for (const frame of frames.values()) windowOf(frame)?.location.reload();
 });
 
+// --- Auto-login --------------------------------------------------------------------------
+
+/**
+ * With the username and password `pnpm dev:devices` asked for (scripts/devices.sh), logs in on
+ * VITE_DEFAULT_SERVER_URL (or the last server used), before the frames load; the dev server
+ * hands over the credentials (devLogin in vite.config.ts). The frames share this page's
+ * origin, so its stored session is theirs too. No password, or already logged in: no login.
+ */
+async function autoLogin() {
+  const session = await import("@/api/session");
+  if (session.restoreSession()) {
+    console.info("[devices] auto-login: already logged in");
+    return;
+  }
+  const res = await fetch("/__dev/login", { cache: "no-store" }).catch(() => undefined);
+  if (res?.status !== 200) {
+    console.info(
+      "[devices] auto-login: no credentials from the dev server. Needs a username and " +
+        "password given to `pnpm dev:devices`, and this page opened on localhost.",
+    );
+    return;
+  }
+  const { username, password } = (await res.json()) as { username: string; password: string };
+  const serverUrl = session.getLastServerUrl() ?? import.meta.env.VITE_DEFAULT_SERVER_URL ?? "";
+  try {
+    await session.login({ serverUrl, username, password, personal: true });
+  } catch (e) {
+    console.warn("[devices] auto-login failed", e);
+    const { ApiError } = await import("@/api/client");
+    if (e instanceof ApiError && e.isAuthError) {
+      alert(`Auto-login failed: wrong username or password ("${username}").`);
+    }
+  }
+}
+
+await autoLogin();
+
 new ResizeObserver(layout).observe(stage);
 showRoute();
 render();

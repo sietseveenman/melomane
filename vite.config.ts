@@ -44,6 +44,35 @@ function serviceWorker(): Plugin {
   };
 }
 
+/**
+ * Dev only: GET /__dev/login gives dev/devices.html the credentials to log its devices in
+ * with: DEV_USERNAME and DEV_PASSWORD, which scripts/devices.sh (`pnpm dev:devices`) asks
+ * for. Answers only this machine (the dev server listens on the network with --host), and
+ * 204 when either is missing.
+ */
+function devLogin(): Plugin {
+  return {
+    name: "melomane-dev-login",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use("/__dev/login", (req, res) => {
+        const { DEV_USERNAME: username, DEV_PASSWORD: password } = process.env;
+        const local = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
+          req.socket.remoteAddress ?? "",
+        );
+        if (!local || !username || !password) {
+          res.statusCode = 204;
+          res.end();
+          return;
+        }
+        res.setHeader("Content-Type", "application/json");
+        res.setHeader("Cache-Control", "no-store");
+        res.end(JSON.stringify({ username, password }));
+      });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   // Optional: proxy `/rest/` to a Navidrome server in dev, to test a same-origin setup with an
   // empty server field. Not needed normally: Navidrome allows cross-origin requests.
@@ -66,6 +95,7 @@ export default defineConfig(({ mode }) => {
     plugins: lazyPlugins(() => [
       vue(),
       serviceWorker(),
+      devLogin(),
       svgLoader({
         // Bare `*.svg` imports resolve to a URL (matching the `vite/client` types).
         // Use `?component` for an inline Vue component, `?raw` for the markup string,
