@@ -9,13 +9,17 @@ import svgLoader from "vite-svg-loader";
  * precache: everything Vite outputs plus the public folder.
  */
 /**
- * The release this build ships, from RELEASE (major.minor, e.g. 1.0; scripts/deploy.sh
- * moves it on after each deploy). "?" when the file is missing or malformed.
+ * The release this build ships: package.json's semantic version (e.g. 1.3.0), set with
+ * `pnpm version patch|minor|major`. "?" when it is missing or not a semantic version.
  */
 function release() {
   try {
-    const value = readFileSync(new URL("./RELEASE", import.meta.url), "utf8").trim();
-    return /^\d+\.\d+$/.test(value) ? value : "?";
+    const { version } = JSON.parse(
+      readFileSync(new URL("./package.json", import.meta.url), "utf8"),
+    ) as { version?: unknown };
+    return typeof version === "string" && /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version)
+      ? version
+      : "?";
   } catch {
     return "?";
   }

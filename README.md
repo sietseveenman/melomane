@@ -168,9 +168,14 @@ server {
 the new files in place all at once at the end, then removes the old build's files, so nobody loads
 a half-uploaded build.
 
+Releases use [semantic versioning](https://semver.org): the version lives in `package.json`. Bump the
+**major** version for changes that break things for users (stored data or settings migrated or
+reset, dropped device support), **minor** for new features and **patch** for fixes:
+
 ```sh
 echo 'DEPLOY_TARGET=me@homeserver:/srv/melomane' >> .env.local
-pnpm run deploy
+pnpm version minor        # 1.3.0 → 1.4.0: bumps package.json, commits and tags v1.4.0
+pnpm run deploy           # refuses uncommitted changes
 ```
 
 Any other static host (a bucket behind a CDN, Netlify, Cloudflare Pages and the like) works too,

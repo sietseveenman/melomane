@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-/** Release this build ships (major.minor, e.g. "1.0"), from RELEASE (scripts/deploy.sh). */
+/** Release this build ships: package.json's semantic version (e.g. "1.3.0"). */
 declare const __RELEASE__: string;
 
 interface ImportMetaEnv {
