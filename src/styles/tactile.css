@@ -976,8 +976,6 @@ html.is-playing .led.play {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border-bottom: 1px solid color-mix(in srgb, var(--phosphor) 25%, transparent);
-  padding-bottom: 8px;
 }
 .crt-screen {
   position: relative;
@@ -1743,9 +1741,11 @@ html[data-spin="0"] .platter .disc-face {
   padding: 0 10px;
   min-width: 0;
 }
-/* Small phones: the tabs row and the track's platter and text at 80%, for room. */
+/* Small phones: the tabs row and the track's platter, text and keys at 80%, for room
+   (keys included so both rows' buttons stay the same height). */
 @container dev (max-width: 500px) {
   .a-dock .tabs,
+  .a-dock .keys,
   .a-dock .np .platter,
   .a-dock .np .meta {
     zoom: 0.8;

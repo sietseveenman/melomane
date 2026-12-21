@@ -72,7 +72,9 @@ const label = computed(() => (on.value ? "Remove from Favorites" : "Add to Favor
   border-radius: 50%;
   display: grid;
   place-items: center;
-  color: var(--ink-2);
+  /* The puck is light in every tone, so its heart stays dark (cream's --ink-2), not
+     the tone's --ink-2, which is light on smoke. */
+  color: #63615a;
   background: linear-gradient(145deg, #f6f4ef, #dfddd4);
   box-shadow: 2px 2px 5px rgba(45, 43, 38, 0.35);
   transition:
@@ -96,9 +98,10 @@ const label = computed(() => (on.value ? "Remove from Favorites" : "Add to Favor
   width: 28px;
   height: 56px;
 }
+/* As tall as the player bar's 48px keys. */
 .vertical.sm {
-  width: 22px;
-  height: 40px;
+  width: 24px;
+  height: 48px;
 }
 .vertical .puck {
   top: auto;
@@ -106,12 +109,15 @@ const label = computed(() => (on.value ? "Remove from Favorites" : "Add to Favor
 }
 .vertical.sm .puck {
   bottom: 2px;
+  width: 18px;
+  height: 18px;
 }
 .switch.vertical.is-on .puck {
   transform: translateY(-28px);
 }
+/* Inside the 1px border: 46px − 2×2px inset − 18px puck. */
 .switch.vertical.sm.is-on .puck {
-  transform: translateY(-18px);
+  transform: translateY(-24px);
 }
 .fav:focus-visible {
   outline: 2px solid var(--hero);
