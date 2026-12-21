@@ -42,9 +42,14 @@ function tick() {
   iosSwitch.click();
 }
 
-/** Whether this device can do haptics at all (vibrate, or possibly the iOS switch). */
+/**
+ * Whether this device can do haptics at all (vibrate, or possibly the iOS switch). Desktop
+ * Chrome has navigator.vibrate too, with nothing to vibrate: only a touch screen counts.
+ */
 export const hapticsSupported = () =>
-  canVibrate() || (typeof navigator !== "undefined" && /iPhone|iPad/.test(navigator.userAgent));
+  typeof navigator !== "undefined" &&
+  (/iPhone|iPad/.test(navigator.userAgent) ||
+    (canVibrate() && matchMedia("(pointer: coarse)").matches));
 
 export function buzz(kind: HapticKind, level: HapticLevel) {
   const ms = pulseMs(kind, level);

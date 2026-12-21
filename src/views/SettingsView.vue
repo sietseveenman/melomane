@@ -258,22 +258,16 @@ async function signOut() {
             :on="uiSounds !== 'off'"
           />
         </div>
-        <div class="choice">
+        <div v-if="canBuzz" class="choice">
           <span>
             <b>Haptics</b>
-            <span class="micro xs">
-              {{
-                canBuzz
-                  ? "Knobs, switches and buttons pulse when you use them."
-                  : "This device can't vibrate."
-              }}
-            </span>
+            <span class="micro xs">Knobs, switches and buttons pulse when you use them.</span>
           </span>
           <StopSwitch
             v-model="haptics"
             label="Haptics"
             :options="hapticOptions"
-            :on="canBuzz && haptics !== 'off'"
+            :on="haptics !== 'off'"
           />
         </div>
         <div class="choice">
@@ -311,7 +305,7 @@ async function signOut() {
         </div>
       </div>
 
-      <div class="module">
+      <div class="module keyboard">
         <span class="micro ink">Keyboard</span>
         <label class="check">
           <span>
@@ -823,6 +817,13 @@ async function signOut() {
 @container dev (min-width: 900px) {
   .pair {
     grid-template-columns: repeat(2, minmax(0, 560px));
+  }
+}
+/* Touch-only devices (phones, tablets without a trackpad) have no keyboard to speak of: no
+   shortcuts module. The shortcuts stay on, so a paired keyboard still works. */
+@media not (any-pointer: fine) {
+  .keyboard {
+    display: none;
   }
 }
 /* The keyboard shortcuts: keycaps left, what they do right. Faded while off. */

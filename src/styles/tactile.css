@@ -724,7 +724,8 @@ html.is-playing .led.play {
   display: flex;
   align-items: center;
   cursor: pointer;
-  touch-action: none;
+  /* Let a swipe across the slider scroll the page (pointercancel), see Slider.vue. */
+  touch-action: pan-y;
   --v: 0.35;
 }
 .slider .groove {
@@ -782,6 +783,7 @@ html.is-playing .led.play {
 }
 /* vertical: fills from the bottom (Slider's `vertical`) */
 .slider.vertical {
+  touch-action: pan-x;
   width: 22px;
   height: 120px;
   flex-direction: column;
@@ -974,8 +976,6 @@ html.is-playing .led.play {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border-bottom: 1px solid color-mix(in srgb, var(--phosphor) 25%, transparent);
-  padding-bottom: 8px;
 }
 .crt-screen {
   position: relative;
@@ -1045,7 +1045,7 @@ html.is-playing .led.play {
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.06em;
-  padding: 6px 10px;
+  padding: 4px 8px;
   border-radius: calc(8px * var(--r));
   background: #272623;
   color: #a5a195;
@@ -1741,9 +1741,11 @@ html[data-spin="0"] .platter .disc-face {
   padding: 0 10px;
   min-width: 0;
 }
-/* Small phones: the tabs row and the track's platter and text at 80%, for room. */
+/* Small phones: the tabs row and the track's platter, text and keys at 80%, for room
+   (keys included so both rows' buttons stay the same height). */
 @container dev (max-width: 500px) {
   .a-dock .tabs,
+  .a-dock .keys,
   .a-dock .np .platter,
   .a-dock .np .meta {
     zoom: 0.8;

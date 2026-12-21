@@ -8,8 +8,9 @@
 // Both float over the page and slide with transforms only (no layout animation):
 // - Phones: with nothing loaded, the whole dock is pushed down by the row's height, so
 //   the row sits below the screen edge and the tabs where the row would be.
-// - Desktop: the bar slides up from below the screen edge. It hides on /now, which has
-//   its own transport.
+// - Desktop: the bar slides up from below the screen edge.
+// On /now both slide away (the dock down to its tabs) while the page's own transport is
+// on screen, and come back once it's scrolled out of view (stores/nowControls).
 import { computed, shallowRef, watch } from "vue";
 import type { Song } from "@/api";
 import { useRoute, useRouter } from "vue-router";
@@ -17,6 +18,7 @@ import { formatTime } from "@/format";
 import { hasNext, hasPrevious } from "@/queue";
 import { release } from "@/release";
 import { usePressedKey } from "@/stores/keyboard";
+import { useNowControlsVisible } from "@/stores/nowControls";
 import { usePlayer } from "@/stores/player";
 import { useSync } from "@/stores/sync";
 import FavoriteSwitch from "./FavoriteSwitch.vue";
@@ -30,6 +32,9 @@ const pressed = usePressedKey();
 const route = useRoute();
 const router = useRouter();
 const onNow = computed(() => route.name === "now");
+const nowControls = useNowControlsVisible();
+/** The now-playing row / bar is shown: something's loaded, and /now's transport isn't in view. */
+const showNp = computed(() => !!current.value && !(onNow.value && nowControls.value));
 function open() {
   if (!onNow.value) void router.push({ name: "now" });
 }
@@ -52,7 +57,7 @@ const subtitle = computed(() =>
 </script>
 
 <template>
-  <footer class="a-dock chassis" :class="{ collapsed: !current }">
+  <footer class="a-dock chassis" :class="{ collapsed: !showNp }">
     <div class="tabs">
       <div class="well nameplate">
         <div class="grille"><i v-for="n in 12" :key="n" :class="{ hot: n === 4 }"></i></div>
@@ -95,7 +100,7 @@ const subtitle = computed(() =>
     </div>
     <div
       class="np"
-      :inert="!current"
+      :inert="!showNp"
       role="button"
       tabindex="0"
       @click="open()"
@@ -112,6 +117,15 @@ const subtitle = computed(() =>
         <Icon name="forward" :size="16" class="go" aria-hidden="true" />
         <div class="keys" @click.stop>
           <FavoriteSwitch kind="song" :item="shown" small vertical />
+          <button
+            class="tile"
+            :class="{ 'is-pressed': pressed === 'previous' }"
+            aria-label="Previous"
+            :disabled="!hasPrevious(state.queue) && state.position < 1"
+            @click="player.previous()"
+          >
+            <Icon name="prev" :size="16" />
+          </button>
           <button
             class="tile hero"
             :class="{ 'is-pressed': pressed === 'toggle' }"
@@ -135,7 +149,7 @@ const subtitle = computed(() =>
   </footer>
 
   <Transition name="bar">
-    <footer v-if="current && !onNow" class="a-bar chassis">
+    <footer v-if="current && showNp" class="a-bar chassis">
       <div class="np" role="button" tabindex="0" @click="open()" @keydown.enter="open()">
         <Platter :cover-art="current.coverArt" mini />
         <div class="meta">

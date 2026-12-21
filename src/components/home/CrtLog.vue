@@ -187,9 +187,4 @@ const cells = computed(() => {
 .log .crt-cells {
   --cells: 4;
 }
-@container dev (max-width: 560px) {
-  .log .crt-cells {
-    --cells: 2;
-  }
-}
 </style>

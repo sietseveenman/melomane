@@ -101,17 +101,15 @@ export function silence(s: Signal) {
 }
 
 /** How the display draws the signal (a setting, picked on the display). */
-export const VISUALIZERS = ["bars", "wave", "meter"] as const;
+export const VISUALIZERS = ["bars", "wave"] as const;
 export type Visualizer = (typeof VISUALIZERS)[number];
 export const isVisualizer = (v: unknown): v is Visualizer => VISUALIZERS.includes(v as Visualizer);
 
-/** State kept between frames: the bars' falling peak caps, the meter's needle. */
+/** State kept between frames: the bars' falling peak caps. */
 export interface Motion {
   caps: number[];
-  /** Needle position, 0..1. */
-  needle: number;
 }
-export const motion = (): Motion => ({ caps: [], needle: 0 });
+export const motion = (): Motion => ({ caps: [] });
 
 export interface Frame {
   ctx: CanvasRenderingContext2D;
@@ -129,7 +127,6 @@ export interface Frame {
 export function draw(f: Frame) {
   f.ctx.clearRect(0, 0, f.w, f.h);
   if (f.style === "wave") wave(f);
-  else if (f.style === "meter") meter(f);
   else spectrum(f);
 }
 
@@ -310,99 +307,3 @@ function wave(f: Frame) {
   ctx.shadowBlur = 0;
 }
 
-// ---- analog VU meter ----
-
-/** VU marks: 0 VU is -18 dBFS RMS. */
-const VU_MARKS = [-20, -10, -7, -5, -3, -1, 0, 1, 2, 3];
-const VU_MIN = 10 ** (-20 / 20);
-const VU_MAX = 10 ** (3 / 20);
-/** Needle position (0..1) for a level in VU; scaled by amplitude, like the real thing. */
-const vuPos = (vu: number) =>
-  Math.min(1, Math.max(0, (10 ** (vu / 20) - VU_MIN) / (VU_MAX - VU_MIN)));
-const SWEEP = (100 * Math.PI) / 180;
-
-function meter(f: Frame) {
-  const { ctx, w, h, dt, palette: p, motion: m, levels: lv } = f;
-  const pad = 18;
-  // Room up to the PEAK lamp's label on the right.
-  label(f, ["VU // RMS · 0 VU = -18 DBFS", "VU // RMS", "VU"], pad, 22, w - pad * 2 - 52);
-
-  const vu = lv.db > -100 ? lv.db + 18 : -40;
-  // Ballistics: the needle takes about 300 ms to settle.
-  m.needle += (vuPos(vu) - m.needle) * Math.min(1, dt * 9);
-
-  const cx = w / 2;
-  const cy = h - 18;
-  const r = Math.max(40, Math.min(w * 0.42, h - 64));
-  const angle = (pos: number) => -Math.PI / 2 - SWEEP / 2 + pos * SWEEP;
-  const at = (a: number, rr: number) => [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr] as const;
-
-  // Scale arc: ink up to 0 VU, the second accent above it.
-  ctx.shadowBlur = 0;
-  ctx.lineWidth = 2;
-  const zero = angle(vuPos(0));
-  ctx.strokeStyle = p.ink;
-  ctx.globalAlpha = 0.5;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, angle(0), zero);
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  ctx.lineWidth = 5;
-  ctx.strokeStyle = p.b;
-  glow(f, p.b, 6);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, zero, angle(1));
-  ctx.stroke();
-
-  // Ticks and numbers.
-  ctx.shadowBlur = 0;
-  ctx.lineWidth = 1.5;
-  ctx.font = `600 9px ${p.font}`;
-  ctx.textAlign = "center";
-  for (const mark of VU_MARKS) {
-    const a = angle(vuPos(mark));
-    const [x1, y1] = at(a, r + 2);
-    const [x2, y2] = at(a, r + 9);
-    const hot = mark > 0;
-    ctx.strokeStyle = hot ? p.b : p.ink;
-    ctx.fillStyle = hot ? p.b : p.ink;
-    ctx.globalAlpha = hot ? 1 : 0.6;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-    const [tx, ty] = at(a, r + 18);
-    ctx.fillText(mark > 0 ? `+${mark}` : String(mark), tx, ty + 3);
-  }
-  ctx.textAlign = "start";
-  ctx.globalAlpha = 1;
-
-  // Needle and pivot.
-  const [nx, ny] = at(angle(m.needle), r - 4);
-  glow(f, p.a, 10);
-  ctx.strokeStyle = p.a;
-  ctx.lineWidth = 2.5;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(cx, cy);
-  ctx.lineTo(nx, ny);
-  ctx.stroke();
-  ctx.lineCap = "butt";
-  ctx.fillStyle = p.a;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 6, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Peak lamp: lit above +2 VU.
-  const peak = vu > 2;
-  ctx.shadowBlur = peak ? 10 * p.glow : 0;
-  ctx.shadowColor = p.b;
-  ctx.fillStyle = p.b;
-  ctx.globalAlpha = peak ? 1 : 0.22;
-  ctx.beginPath();
-  ctx.arc(w - pad - 4, 18, 4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
-  ctx.shadowBlur = 0;
-  label(f, "PEAK", w - pad - 40, 22, Infinity, p.ink);
-}

@@ -7,6 +7,7 @@ import { formatTime } from "@/format";
 import { hasNext, hasPrevious } from "@/queue";
 import { usePressedKey } from "@/stores/keyboard";
 import { usePlayer } from "@/stores/player";
+import { observeNowControls } from "@/stores/nowControls";
 import { useSettings } from "@/stores/settings";
 import { takeOver, useSync } from "@/stores/sync";
 import Cover from "@/components/Cover.vue";
@@ -34,13 +35,16 @@ const queue = computed(() => state.value.queue);
 const upNext = computed(() =>
   queue.value.items.map((item, index) => ({ item, index })).slice(queue.value.index + 1),
 );
-// Shuffle and repeat are vertical switches (on at the top): shuffle has two stops, repeat
-// three (One / All / Off, top to bottom); a click flips or cycles them.
+// Shuffle and repeat are vertical switches beside the transport on desktop (on at the
+// top; repeat's three stops One / All / Off, top to bottom), and horizontal switches in
+// the queue's header on phones (Off / All / One, left to right). A click flips or cycles.
 const repeatLabel = { off: "Off", all: "All", one: "One" } as const;
 const repeatIcon = { off: "repeatOff", all: "repeat", one: "repeatOne" } as const;
-/** Knob stop, counted from the top. */
+/** Vertical switch stop, counted from the top; also the click's pitch (One highest). */
 const repeatPos = { one: 0, all: 1, off: 2 } as const;
-// Each snaps into its stop with a click (src/feedback), pitched higher toward the top.
+/** Horizontal switch stop, counted from the left. */
+const repeatStop = { off: 0, all: 1, one: 2 } as const;
+// Each snaps with a click (src/feedback), pitched higher toward on / One.
 function flipShuffle() {
   const on = !queue.value.shuffle;
   player.setShuffle(on);
@@ -50,6 +54,10 @@ function cycleRepeat() {
   player.cycleRepeat();
   feedback.snap(1.1 - repeatPos[queue.value.repeat] * 0.1);
 }
+
+// The mini player slides away while these controls are on screen.
+const controls = ref<HTMLElement>();
+observeNowControls(controls);
 
 // Drag to reorder and animated removal (see useListMotion).
 const list = ref<HTMLElement>();
@@ -83,44 +91,43 @@ function removeItem(key: number) {
   <div class="page">
     <div v-if="current" class="np-grid">
       <div class="col">
-        <Scope>
-          <!-- The equaliser, at the display's top right; the LED says whether it's on. -->
-          <template #head>
-            <RouterLink
-              to="/equaliser"
-              class="crt-tab eq-tab"
-              :aria-label="`Equaliser (${equaliser.on ? 'on' : 'off'})`"
-            >
-              <span class="led" :class="{ on: equaliser.on }"></span>
-              EQ
-            </RouterLink>
-          </template>
-          <component
-            :is="current.albumId ? 'RouterLink' : 'div'"
-            :to="current.albumId ? `/album/${current.albumId}` : undefined"
-            class="crt-row now-row"
-          >
-            <span class="crt-num ph">{{ pad2(queue.index + 1) }}</span>
-            <PhosphorCover :id="current.coverArt" :size="96" />
-            <span class="txt">
-              <h1 class="t ellipsis">{{ current.title }}</h1>
-              <span class="s ellipsis">
-                {{ [current.artist, current.album].filter(Boolean).join(" · ") }}
-              </span>
-            </span>
-            <span class="when">
-              <span class="crt-num ph">
-                {{ formatTime(state.position) }} / {{ formatTime(state.duration) }}
-              </span>
-              <span class="s">
-                Trk {{ pad2(queue.index + 1) }}/{{ pad2(queue.items.length) }}
-              </span>
-              <span v-if="quality" class="s ph2" title="Playback quality">{{ quality }}</span>
-            </span>
-          </component>
-        </Scope>
-
         <div class="module deck">
+          <Scope>
+            <!-- The equaliser, at the display's top right; the LED says whether it's on. -->
+            <template #head>
+              <RouterLink
+                to="/equaliser"
+                class="crt-tab eq-tab"
+                :aria-label="`Equaliser (${equaliser.on ? 'on' : 'off'})`"
+              >
+                <span class="led" :class="{ on: equaliser.on }"></span>
+                EQ
+              </RouterLink>
+            </template>
+            <component
+              :is="current.albumId ? 'RouterLink' : 'div'"
+              :to="current.albumId ? `/album/${current.albumId}` : undefined"
+              class="crt-row now-row"
+            >
+              <span class="crt-num ph">{{ pad2(queue.index + 1) }}</span>
+              <PhosphorCover :id="current.coverArt" :size="96" />
+              <span class="txt">
+                <h1 class="t ellipsis">{{ current.title }}</h1>
+                <span class="s ellipsis">
+                  {{ [current.artist, current.album].filter(Boolean).join(" · ") }}
+                </span>
+              </span>
+              <span class="when">
+                <span class="crt-num ph">
+                  {{ formatTime(state.position) }} / {{ formatTime(state.duration) }}
+                </span>
+                <span class="s">
+                  Trk {{ pad2(queue.index + 1) }}/{{ pad2(queue.items.length) }}
+                </span>
+                <span v-if="quality" class="s ph2" title="Playback quality">{{ quality }}</span>
+              </span>
+            </component>
+          </Scope>
           <div class="well seek">
             <Slider
               label="Position"
@@ -134,7 +141,7 @@ function removeItem(key: number) {
             <span class="micro ink ellipsis">Playing on {{ elsewhere.label }}</span>
             <button class="pill sm hero" @click="takeOver()">Take over</button>
           </div>
-          <div class="controls">
+          <div ref="controls" class="controls">
             <div class="transport" data-sfx="transport">
               <button
                 class="tile"
@@ -166,7 +173,8 @@ function removeItem(key: number) {
               </button>
             </div>
 
-            <!-- Play modes: vertical switches, icon above, label below; a click flips/cycles. -->
+            <!-- Desktop play modes: vertical switches, icon above, label below; a click
+                 flips/cycles. Phones get horizontal switches in the queue's header. -->
             <div class="modes" data-sfx="off">
               <button
                 class="mode"
@@ -200,13 +208,16 @@ function removeItem(key: number) {
               </button>
             </div>
 
-            <div class="well volume">
-              <Icon :name="volumeIcon" :size="14" :class="{ muted: volume === 0 }" />
+            <div class="volume">
               <Knob v-model="volume" label="Volume" />
-              <!-- A hidden "100%" in the same cell keeps the width from jumping at 100. -->
-              <span class="micro ink pct">
-                <span aria-hidden="true">100%</span>
-                <span>{{ Math.round(volume * 100) }}%</span>
+              <span class="level">
+                <Icon :name="volumeIcon" :size="14" :class="{ muted: volume === 0 }" />
+                <!-- A hidden "100%" in the same cell keeps the width (and so the icon) from
+                     moving as the value changes. -->
+                <span class="micro ink pct">
+                  <span aria-hidden="true">100%</span>
+                  <span>{{ Math.round(volume * 100) }}%</span>
+                </span>
               </span>
             </div>
           </div>
@@ -216,10 +227,43 @@ function removeItem(key: number) {
       <div class="col col-q">
         <div class="module">
           <div class="q-head">
-            <span class="micro ink">Up next</span>
-            <button v-if="upNext.length" class="pill sm" @click="player.clearUpcoming()">
-              Clear
-            </button>
+            <span class="q-actions">
+              <span class="micro ink">Up next</span>
+              <button v-if="upNext.length" class="pill second sm" @click="player.clearUpcoming()">
+                Clear
+              </button>
+            </span>
+            <span class="q-actions q-modes">
+              <button
+                type="button"
+                role="switch"
+                class="q-mode"
+                :aria-checked="queue.shuffle"
+                aria-label="Shuffle"
+                data-sfx="off"
+                @click="flipShuffle"
+              >
+                <Icon name="shuffle" :size="14" />
+                <span class="switch sm" :class="{ 'is-on': queue.shuffle }"></span>
+              </button>
+              <button
+                type="button"
+                class="q-mode"
+                :aria-label="`Repeat: ${repeatLabel[queue.repeat].toLowerCase()}`"
+                :title="`Repeat: ${repeatLabel[queue.repeat]}`"
+                data-sfx="off"
+                @click="cycleRepeat"
+              >
+                <Icon :name="repeatIcon[queue.repeat]" :size="14" />
+                <span
+                  class="switch sm tri"
+                  :class="{ 'is-on': queue.repeat !== 'off' }"
+                  :style="{ '--pos': repeatStop[queue.repeat] }"
+                >
+                  <i></i><i></i><i></i>
+                </span>
+              </button>
+            </span>
           </div>
           <p v-if="!upNext.length" class="micro">
             {{ keepPlaying ? "Similar songs follow when this one ends." : "Nothing queued." }}
@@ -365,7 +409,14 @@ div.now-row {
 .deck {
   gap: 14px;
 }
+/* The display sits close to the module's edges: 6px in on the top and sides, its
+   corners following the module's (20px less the inset). */
+.deck > .scope {
+  margin: -12px -12px 0;
+  border-radius: calc(20px * var(--r) - 6px);
+}
 .seek {
+  margin-block: 6px;
   padding: 12px 14px;
 }
 .elsewhere {
@@ -404,7 +455,7 @@ div.now-row {
   width: 48px;
   height: 48px;
 }
-/* Shuffle and repeat share a well: each an icon over a vertical switch, label below. */
+/* Shuffle and repeat (desktop): each an icon over a vertical switch, label below. */
 .modes {
   flex: 0 0 auto;
   display: flex;
@@ -435,9 +486,6 @@ div.now-row {
   color: var(--muted);
   transition: color 0.2s ease;
 }
-/*.mode.on .m-icon {
-  color: var(--hero-dark);
-}*/
 .vswitch {
   --stop: 16px;
   position: relative;
@@ -498,16 +546,19 @@ div.now-row {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 10px 12px;
   color: var(--muted);
 }
-.volume .muted {
-  color: var(--hero-dark);
+.volume .level {
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 .volume .pct {
+  line-height: 1;
   display: grid;
-  justify-items: center;
+  justify-items: start;
   font-variant-numeric: tabular-nums;
+  transform: translateY(10%);
 }
 .pct > * {
   grid-area: 1 / 1;
@@ -541,6 +592,60 @@ div.now-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+.q-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.q-mode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  cursor: pointer;
+}
+.q-mode .switch {
+  display: block;
+}
+/* Repeat: three stops; the puck slides to stop --pos (set inline), counted from the left. */
+.q-mode .switch.tri {
+  --stop: 16px;
+  display: flex;
+  width: auto;
+  /* Lines the stops up with the kit's puck, 2px in from the edge. */
+  padding: 2px;
+}
+.q-mode .switch.tri::after,
+.q-mode .switch.tri.is-on::after {
+  transform: translateX(calc(var(--stop) * var(--pos, 0)));
+}
+.tri i {
+  position: relative;
+  width: var(--stop);
+  height: var(--stop);
+}
+/* A small detent dot marks each free stop. */
+.tri i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(45, 43, 38, 0.25);
+}
+.tri.is-on i::before {
+  background: rgba(255, 255, 255, 0.45);
+}
+.q-mode:focus-visible {
+  outline: 2px solid var(--hero);
+  outline-offset: 4px;
+  border-radius: 999px;
 }
 .q-group {
   display: flex;
@@ -591,5 +696,17 @@ div.now-row {
   color: var(--muted);
   cursor: pointer;
   padding: 6px;
+}
+/* Shuffle and repeat: vertical switches beside the transport on desktop, horizontal ones
+   in the queue's header on phones. Last, so they win over .modes / .q-actions above. */
+@container dev (min-width: 900px) {
+  .q-modes {
+    display: none;
+  }
+}
+@container dev (max-width: 899px) {
+  .modes {
+    display: none;
+  }
 }
 </style>
