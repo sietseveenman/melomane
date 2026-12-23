@@ -1,16 +1,22 @@
 <script setup lang="ts">
 // Library + search. Filter, sort and query live in the
 // URL, so back navigation and reloads keep them.
+// The Downloaded switch limits everything to what's on this device, answered from the local
+// catalog (the server doesn't know what's here). Offline it's on by itself.
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import type { Album, ArtistIndex, Playlist, Song } from "@/api";
+import type { Album, ArtistIndex, Playlist, SearchResult3, Song } from "@/api";
+import { answer, onDevice } from "@/catalog";
 import Cover from "@/components/Cover.vue";
 import DownloadStatus from "@/components/DownloadStatus.vue";
 import Icon from "@/components/Icon.vue";
 import Tile from "@/components/Tile.vue";
 import { useApi } from "@/composables/useApi";
 import { formatTime } from "@/format";
+import { feedback } from "@/feedback";
+import { useCatalog } from "@/stores/catalog";
 import { useDownloads } from "@/stores/downloads";
+import { useNetwork } from "@/stores/network";
 import { playAlbum, shuffleLibrary } from "@/stores/playback";
 import { promptNewPlaylist } from "@/stores/playlists";
 import { useSearchFocus } from "@/stores/searchFocus";
@@ -21,7 +27,7 @@ const FILTERS: Filter[] = ["albums", "artists", "playlists"];
 
 const route = useRoute();
 const router = useRouter();
-const { enabled: canDownload, pins, downloadingId } = useDownloads();
+const { enabled: canDownload, pins, downloadingId, isStored } = useDownloads();
 const hasDownloads = computed(() => canDownload.value && pins.value.length > 0);
 const searchInput = ref<HTMLInputElement>();
 useSearchFocus(searchInput);
@@ -35,6 +41,22 @@ const query = computed(() => (typeof route.query.q === "string" ? route.query.q 
 function setQuery(patch: Record<string, string | undefined>) {
   void router.replace({ query: { ...route.query, ...patch } });
 }
+
+// Only what's on this device. ?dl=1 is the choice while online; offline it's on unless turned
+// off there (?all=1), which reconnecting forgets.
+const { online } = useNetwork();
+const { catalog } = useCatalog();
+const onlyDownloaded = computed({
+  get: () => hasDownloads.value && (online.value ? route.query.dl === "1" : !route.query.all),
+  set: (on) =>
+    setQuery(online.value ? { dl: on ? "1" : undefined } : { all: on ? undefined : "1" }),
+});
+watch(online, (on) => on && route.query.all && setQuery({ all: undefined }));
+const device = computed(() =>
+  onlyDownloaded.value ? onDevice(catalog.value, isStored) : undefined,
+);
+/** With the switch on, the answer for a useApi key from what's on this device. */
+const local = <T>(key: string) => device.value && (answer(device.value, key) as T | undefined);
 
 // Debounce typing into the URL (and so into search requests).
 const input = ref(query.value);
@@ -56,7 +78,10 @@ async function allAlbums(load: (offset: number) => Promise<Album[]>): Promise<Al
 }
 
 const albums = useApi<Album[]>(
-  () => (filter.value === "albums" && !query.value ? `albums:${sort.value}` : undefined),
+  () =>
+    filter.value === "albums" && !query.value && !onlyDownloaded.value
+      ? `albums:${sort.value}`
+      : undefined,
   (c, signal) =>
     allAlbums((offset) =>
       c.getAlbumList2(
@@ -66,22 +91,29 @@ const albums = useApi<Album[]>(
     ),
 );
 const artists = useApi<ArtistIndex[]>(
-  () => (filter.value === "artists" && !query.value ? "artists" : undefined),
+  () =>
+    filter.value === "artists" && !query.value && !onlyDownloaded.value ? "artists" : undefined,
   (c, signal) => c.getArtists({ signal }),
 );
 const playlists = useApi<Playlist[]>(
-  () => "playlists",
+  () => (onlyDownloaded.value ? undefined : "playlists"),
   (c, signal) => c.getPlaylists({ signal }),
 );
 const search = useApi(
-  () => (query.value ? `search:${query.value}` : undefined),
+  () => (query.value && !onlyDownloaded.value ? `search:${query.value}` : undefined),
   (c, signal) =>
     c.search3(query.value, { songCount: 12, albumCount: 30, artistCount: 20 }, { signal }),
 );
 
-const allArtists = computed(() => artists.data.value?.flatMap((i) => i.artist ?? []) ?? []);
+const shownAlbums = computed(() =>
+  device.value ? local<Album[]>(`albums:${sort.value}`) : albums.data.value,
+);
+const allArtists = computed(() => {
+  const list = device.value ? local<ArtistIndex[]>("artists") : artists.data.value;
+  return list?.flatMap((i) => i.artist ?? []) ?? [];
+});
 const sortedPlaylists = computed(() =>
-  [...(playlists.data.value ?? [])].sort((a, b) =>
+  [...((device.value ? local<Playlist[]>("playlists") : playlists.data.value) ?? [])].sort((a, b) =>
     sort.value === "newest" ? b.created.localeCompare(a.created) : a.name.localeCompare(b.name),
   ),
 );
@@ -89,7 +121,33 @@ const matchingPlaylists = computed(() => {
   const q = query.value.toLowerCase();
   return q ? sortedPlaylists.value.filter((p) => p.name.toLowerCase().includes(q)) : [];
 });
-const results = computed(() => search.data.value);
+const results = computed(() =>
+  device.value && query.value
+    ? local<Required<SearchResult3>>(`search:${query.value}`)
+    : search.data.value,
+);
+/** How many songs of an album or playlist are here, when that's not all: "3 of 12". */
+const partial = computed(() => {
+  const out = new Map<string, string>();
+  const note = (id: string, here: number, total: number) =>
+    here < total && out.set(id, `${here} of ${total}`);
+  for (const a of device.value?.albums ?? []) note(a.id, a.song?.length ?? 0, a.songCount);
+  for (const p of device.value?.playlists ?? []) note(p.id, p.entry?.length ?? 0, p.songCount);
+  return out;
+});
+const albumSub = (a: Album) => [partial.value.get(a.id), a.artist].filter(Boolean).join(" · ");
+const playlistSub = (p: Playlist) => {
+  const some = partial.value.get(p.id);
+  return some ? `${some} tracks` : plural(p.songCount, "track");
+};
+/** The switch is on and leaves nothing to show. */
+const emptyDevice = computed(() => {
+  if (!device.value) return undefined;
+  if (!catalog.value.syncedAt) return "The library hasn't synced to this device yet";
+  const shown = { albums: shownAlbums, artists: allArtists, playlists: sortedPlaylists };
+  if (query.value || shown[filter.value].value?.length) return undefined;
+  return `No downloaded ${filter.value}`;
+});
 const noResults = computed(
   () =>
     results.value &&
@@ -121,7 +179,7 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
         </div>
         <div class="chips head-actions">
           <RouterLink v-if="hasDownloads" to="/downloads" class="pill">
-            <Icon name="download" :size="14" /> Downloads
+            <Icon name="download" :size="14" /> Show downloads
           </RouterLink>
           <button class="pill" @click="shuffleLibrary">
             <Icon name="shuffle" :size="14" /> Shuffle all
@@ -139,8 +197,8 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
           aria-label="Search the library"
         />
       </label>
-      <div v-if="!query" class="chip-row">
-        <div class="chips" role="tablist">
+      <div v-if="!query || hasDownloads" class="chip-row">
+        <div v-if="!query" class="chips" role="tablist">
           <button
             v-for="f in FILTERS"
             :key="f"
@@ -153,10 +211,26 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
             {{ f[0]!.toUpperCase() + f.slice(1) }}
           </button>
         </div>
-        <button v-if="filter === 'playlists'" class="pill new" @click="newPlaylist">
+        <button v-if="!query && filter === 'playlists'" class="pill new" @click="newPlaylist">
           <Icon name="plus" :size="14" /> New playlist
         </button>
-        <div v-if="filter !== 'artists'" class="seg sort" :style="{ '--i': sort === 'az' ? 0 : 1 }">
+        <label v-if="hasDownloads" class="only">
+          <span class="micro">Downloaded only</span>
+          <input
+            v-model="onlyDownloaded"
+            type="checkbox"
+            role="switch"
+            class="switch sm"
+            :class="{ 'is-on': onlyDownloaded }"
+            aria-label="Only show what's downloaded"
+            @change="feedback.toggle(($event.target as HTMLInputElement).checked)"
+          />
+        </label>
+        <div
+          v-if="!query && filter !== 'artists'"
+          class="seg sort"
+          :style="{ '--i': sort === 'az' ? 0 : 1 }"
+        >
           <i class="puck"></i>
           <button :class="{ 'is-on': sort === 'az' }" @click="setQuery({ sort: undefined })">
             A–Z
@@ -170,16 +244,20 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
 
     <p v-if="error" class="micro hot">{{ error }}</p>
 
+    <div v-if="emptyDevice" class="well empty">
+      <span class="micro">{{ emptyDevice }}</span>
+    </div>
+
     <!-- Browse -->
     <template v-if="!query">
       <div v-if="filter === 'albums'" class="grid-albums">
         <Tile
-          v-for="a in albums.data.value"
+          v-for="a in shownAlbums"
           :key="a.id"
           :to="`/album/${a.id}`"
           :cover="a.coverArt"
           :title="a.name"
-          :sub="a.artist"
+          :sub="albumSub(a)"
           :favorite="a"
         />
       </div>
@@ -201,7 +279,7 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
           :to="`/playlist/${p.id}`"
           :cover="p.coverArt"
           :title="p.name"
-          :sub="plural(p.songCount, 'track')"
+          :sub="playlistSub(p)"
         />
       </div>
     </template>
@@ -251,7 +329,7 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
             :to="`/album/${a.id}`"
             :cover="a.coverArt"
             :title="a.name"
-            :sub="a.artist"
+            :sub="albumSub(a)"
             :favorite="a"
           />
         </div>
@@ -284,12 +362,14 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
             :to="`/playlist/${p.id}`"
             :cover="p.coverArt"
             :title="p.name"
-            :sub="plural(p.songCount, 'track')"
+            :sub="playlistSub(p)"
           />
         </div>
       </section>
       <div v-if="noResults" class="well empty">
-        <span class="micro">No match for “{{ query }}”</span>
+        <span class="micro"
+          >No {{ onlyDownloaded ? "downloaded " : "" }}match for “{{ query }}”</span
+        >
       </div>
     </template>
   </div>
@@ -327,6 +407,24 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
 }
 .new {
   margin-left: auto;
+}
+.only {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  cursor: pointer;
+}
+.new + .only {
+  margin-left: 0;
+}
+.only .switch {
+  appearance: none;
+  margin: 0;
+}
+.only .switch:focus-visible {
+  outline: 2px solid var(--hero);
+  outline-offset: 2px;
 }
 .sort .puck {
   left: calc(4px + var(--i) * (100% - 8px) / 2);

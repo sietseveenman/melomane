@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { AlbumWithSongs, PlaylistWithSongs } from "@/api";
-import { answer, type Catalog, planAlbums, planPlaylists, remember, search } from "./catalog";
+import {
+  answer,
+  type Catalog,
+  onDevice,
+  planAlbums,
+  planPlaylists,
+  remember,
+  search,
+} from "./catalog";
 
 const album = (id: string, extra: Partial<AlbumWithSongs> = {}): AlbumWithSongs => ({
   id,
@@ -113,5 +121,33 @@ describe("remember", () => {
     expect(remember(catalog, "album:a", a)!.albums.find((x) => x.id === "a")!.name).toBe("Renamed");
     expect(remember(catalog, "album:new", album("new"))).toBeUndefined();
     expect(remember(catalog, "playlist:p2", playlist("p2"))!.playlists).toHaveLength(2);
+  });
+});
+
+describe("onDevice", () => {
+  const songs = ["1", "2"].map((n) => ({ id: `d-${n}`, title: `Tune ${n}` }));
+  const full: Catalog = {
+    ...catalog,
+    albums: [...catalog.albums, album("d", { songCount: 2, song: songs })],
+    playlists: [playlist("p1"), { ...playlist("p2"), songCount: 2, entry: songs }],
+  };
+  const device = onDevice(full, (id) => id === "d-2");
+
+  it("keeps albums and playlists with a stored song, and only those songs", () => {
+    expect(device.albums.map((a) => [a.id, a.songCount, a.song?.map((s) => s.id)])).toEqual([
+      ["d", 2, ["d-2"]],
+    ]);
+    expect(device.playlists.map((p) => [p.id, p.entry?.length])).toEqual([["p2", 1]]);
+  });
+
+  it("keeps the artists of those albums, counting only those", () => {
+    expect(device.artists.flatMap((i) => i.artist?.map((a) => [a.id, a.albumCount]))).toEqual([
+      ["ar1", 1],
+    ]);
+  });
+
+  it("searches only stored songs", () => {
+    expect(search(device, "tune").song.map((s) => s.id)).toEqual(["d-2"]);
+    expect(search(device, "beyonce").artist).toEqual([]);
   });
 });

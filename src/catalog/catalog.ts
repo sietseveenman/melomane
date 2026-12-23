@@ -149,6 +149,35 @@ export function search(
 }
 
 /**
+ * The part of the catalog that's on the device, to browse and search with `answer`: albums
+ * and playlists with at least one stored song, holding only those songs (their `songCount`
+ * stays the full count), and the artists of those albums.
+ */
+export function onDevice(c: Catalog, isStored: (songId: string) => boolean): Catalog {
+  const albums = c.albums
+    .map((a) => ({ ...a, song: (a.song ?? []).filter((s) => isStored(s.id)) }))
+    .filter((a) => a.song.length);
+  const playlists = c.playlists
+    .map((p) => ({ ...p, entry: (p.entry ?? []).filter((s) => isStored(s.id)) }))
+    .filter((p) => p.entry.length);
+  const albumCounts = new Map<string, number>();
+  for (const a of albums) {
+    for (const id of new Set([a.artistId, ...(a.artists ?? []).map((r) => r.id)])) {
+      if (id) albumCounts.set(id, (albumCounts.get(id) ?? 0) + 1);
+    }
+  }
+  const artists = c.artists
+    .map((i) => ({
+      ...i,
+      artist: (i.artist ?? [])
+        .filter((a) => albumCounts.has(a.id))
+        .map((a) => ({ ...a, albumCount: albumCounts.get(a.id) })),
+    }))
+    .filter((i) => i.artist.length);
+  return { ...c, albums, artists, playlists };
+}
+
+/**
  * The cached value for a useApi/cached key, from the catalog; undefined for keys the
  * catalog can't answer (they show their usual error offline).
  */
