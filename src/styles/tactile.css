@@ -410,6 +410,30 @@ p {
   --draw: 360deg;
   animation: none;
 }
+/* Downloading: the same line in the hero color, round and round, while the icon's
+   arrow bounces. With reduced motion the line is a steady outline. */
+.tile.is-downloading::after {
+  --draw-thickness: 2px;
+  --draw-color: var(--hero);
+  --draw: 360deg;
+  --start: 0deg; /* hovering sets a new one on the tile: don't jump mid-loop */
+}
+@keyframes download-bounce {
+  from {
+    transform: translateY(-2px);
+  }
+  to {
+    transform: translateY(2px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tile.is-downloading::after {
+    animation: draw-line 1.8s ease-in-out infinite;
+  }
+  .tile.is-downloading .arrow {
+    animation: download-bounce 0.45s ease-in-out infinite alternate;
+  }
+}
 /* .is-pressed: held down from the keyboard (src/stores/keyboard.ts). */
 .tile:active:not(:disabled, [aria-disabled="true"]),
 .tile.is-pressed:not(:disabled),

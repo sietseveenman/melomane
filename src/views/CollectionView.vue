@@ -162,6 +162,17 @@ const pinState = computed(() => {
   const { done, total } = downloads.progress(p);
   return done < total ? { label: `${done}/${total}`, done: false } : { label: "Saved", done: true };
 });
+/** One of this page's songs is coming in right now (not queued behind another download, or offline). */
+const downloading = computed(() => {
+  const id = downloads.active.value?.id;
+  return id !== undefined && !pinState.value.done && !!pinned.value?.songs.some((s) => s.id === id);
+});
+const downloadLabel = computed(() => {
+  if (!pinned.value) return "Download";
+  const { label, done } = pinState.value;
+  if (done) return "Downloaded. Remove download";
+  return `${downloading.value ? "Downloading" : "Waiting to download"}: ${label}. Remove download`;
+});
 async function toggleDownload() {
   const d = data.value;
   const kind = pinKind.value;
@@ -248,10 +259,10 @@ function play() {
           <button
             v-if="canDownload"
             class="tile"
-            :class="{ 'is-on': pinned }"
+            :class="{ 'is-on': pinned, 'is-downloading': downloading }"
             :disabled="!data.songs.length"
             :aria-pressed="!!pinned"
-            :aria-label="pinned ? `Downloaded: ${pinState.label}. Remove download` : 'Download'"
+            :aria-label="downloadLabel"
             @click="toggleDownload"
           >
             <span class="disc"
