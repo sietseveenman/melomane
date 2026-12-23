@@ -410,28 +410,17 @@ p {
   --draw: 360deg;
   animation: none;
 }
-/* Downloading: the same line in the hero color, round and round, while the icon's
-   arrow bounces. With reduced motion the line is a steady outline. */
+/* Downloading: the same line in the hero color, round and round, while the icon
+   (DownloadIcon.vue) bounces. With reduced motion the line is a steady outline. */
 .tile.is-downloading::after {
   --draw-thickness: 2px;
   --draw-color: var(--hero);
   --draw: 360deg;
   --start: 0deg; /* hovering sets a new one on the tile: don't jump mid-loop */
 }
-@keyframes download-bounce {
-  from {
-    transform: translateY(-2px);
-  }
-  to {
-    transform: translateY(2px);
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   .tile.is-downloading::after {
     animation: draw-line 1.8s ease-in-out infinite;
-  }
-  .tile.is-downloading .arrow {
-    animation: download-bounce 0.45s ease-in-out infinite alternate;
   }
 }
 /* .is-pressed: held down from the keyboard (src/stores/keyboard.ts). */
@@ -1522,6 +1511,45 @@ html[data-spin="0"] .platter .disc-face {
 .track-pill.is-on {
   box-shadow: var(--inset-md);
   border-color: color-mix(in srgb, var(--hero) 45%, transparent);
+}
+/* Downloading: the keys' running line (draw-line), but as an SVG outline. A conic
+   gradient sweeps by angle, which on a wide, flat row crawls in the middle and
+   shoots along the ends; a dash runs at an even pace. */
+.track-pill.is-downloading {
+  position: relative;
+}
+.draw-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.draw-ring rect {
+  fill: none;
+  stroke: var(--hero);
+  stroke-width: 2px;
+  rx: calc(13px * var(--r)); /* the row's radius inside its border */
+}
+@keyframes draw-ring {
+  0% {
+    stroke-dasharray: 0 100;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 100 100;
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dasharray: 100 100;
+    stroke-dashoffset: -100;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .draw-ring rect {
+    animation: draw-ring 2.4s ease-in-out infinite;
+  }
 }
 .track-pill .num {
   font-family: var(--font-mono);

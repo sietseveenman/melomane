@@ -15,6 +15,7 @@ import { useDownloads } from "@/stores/downloads";
 import { usePlayer } from "@/stores/player";
 import { openTrackMenu } from "@/stores/trackMenu";
 import Cover from "./Cover.vue";
+import DownloadIcon from "./DownloadIcon.vue";
 import FavoriteSwitch from "./FavoriteSwitch.vue";
 import Icon from "./Icon.vue";
 
@@ -38,7 +39,13 @@ const {
 const emit = defineEmits<{ move: [from: number, to: number]; remove: [index: number] }>();
 
 const { state, current } = usePlayer();
-const { isStored } = useDownloads();
+const { active, isStored } = useDownloads();
+/** The song coming in right now. A computed of its own: `active` changes with every chunk,
+ * and the rows only need to know which song it is. */
+const downloadingId = computed(() => {
+  const id = active.value?.id;
+  return id !== undefined && !isStored(id) ? id : undefined;
+});
 /** Rows have a grip: playlist edit mode, or a reorderable list. */
 const sortable = computed(() => editable || reorderable);
 const isCurrent = (s: Song) =>
@@ -110,6 +117,7 @@ function play(i: number) {
         dragging: drag?.from === i,
         leaving: leaving.has(keys[i]!),
         unavailable: !editable && !playable(song),
+        'is-downloading': song.id === downloadingId,
       }"
       :style="sortable ? rowStyle(keys[i]!, i) : undefined"
       :role="editable ? undefined : 'button'"
@@ -117,6 +125,9 @@ function play(i: number) {
       @click="play(i)"
       @keydown.enter.self="play(i)"
     >
+      <svg v-if="song.id === downloadingId" class="draw-ring" aria-hidden="true">
+        <rect width="100%" height="100%" pathLength="100" />
+      </svg>
       <!-- .stop: a click at the end of a drag mustn't play the row. -->
       <span
         v-if="sortable"
@@ -142,6 +153,15 @@ function play(i: number) {
           {{ song.artist }}
         </span>
       </span>
+      <!-- One element for both states, so the icon can animate from one to the other. -->
+      <span
+        v-if="isStored(song.id) || song.id === downloadingId"
+        class="dl"
+        :title="isStored(song.id) ? 'Downloaded' : 'Downloading'"
+      >
+        <DownloadIcon :state="isStored(song.id) ? 'saved' : 'downloading'" :size="14" />
+        <span class="sr-only">{{ isStored(song.id) ? "Downloaded" : "Downloading" }}</span>
+      </span>
       <FavoriteSwitch
         v-if="!editable"
         kind="song"
@@ -150,13 +170,7 @@ function play(i: number) {
         :removes="reorderable"
         @unfavorite="remove(keys[i]!)"
       />
-      <span class="dur">
-        <span v-if="isStored(song.id)" class="saved" title="Downloaded">
-          <Icon name="saved" :size="12" />
-          <span class="sr-only">Downloaded</span>
-        </span>
-        {{ formatTime(song.duration ?? 0) }}
-      </span>
+      <span class="dur">{{ formatTime(song.duration ?? 0) }}</span>
       <button
         v-if="editable"
         class="more"
@@ -183,14 +197,10 @@ function play(i: number) {
 .unavailable .cover {
   opacity: 0.4;
 }
-.dur {
+.dl {
+  position: relative; /* contains .sr-only */
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.saved {
-  display: inline-flex;
-  color: var(--hero);
+  flex-shrink: 0;
 }
 .sr-only {
   position: absolute;

@@ -5,6 +5,7 @@
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import type { Album, AlbumWithSongs, PlaylistWithSongs, Song } from "@/api";
+import DownloadIcon from "@/components/DownloadIcon.vue";
 import FavoriteSwitch from "@/components/FavoriteSwitch.vue";
 import Icon from "@/components/Icon.vue";
 import Platter from "@/components/Platter.vue";
@@ -265,9 +266,14 @@ function play() {
             :aria-label="downloadLabel"
             @click="toggleDownload"
           >
-            <span class="disc"
-              ><Icon :name="pinState.done ? 'saved' : 'download'" :size="17"
-            /></span>
+            <!-- Keyed: going to another album mustn't animate between their states. -->
+            <span class="disc">
+              <DownloadIcon
+                :key="`${kind}:${id}`"
+                :state="pinState.done ? 'saved' : downloading ? 'downloading' : 'idle'"
+                :size="17"
+              />
+            </span>
             <span class="micro xs">{{ pinState.label }}</span>
           </button>
         </div>
