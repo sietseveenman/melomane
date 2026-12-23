@@ -31,6 +31,12 @@ export const router = createRouter({
       props: { kind: "favorites", id: "favorites" },
     },
     {
+      path: "/downloads",
+      name: "downloads",
+      component: () => import("@/views/CollectionView.vue"),
+      props: { kind: "downloads", id: "downloads" },
+    },
+    {
       path: "/artist/:id",
       name: "artist",
       component: () => import("@/views/ArtistView.vue"),

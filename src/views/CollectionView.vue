@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// Merged track list page for albums, playlists and Favorites. Your own playlists have an edit mode: rename, delete, remove and reorder
+// Merged track list page for albums, playlists, Favorites and Downloads. Your own playlists have an edit mode: rename, delete, remove and reorder
 // songs. Favorites has a heart for a cover and tabs for songs and
-// albums; the songs can always be dragged into order (online only).
+// albums; the songs can always be dragged into order (online only). Downloads has every
+// song on this device.
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import type { Album, AlbumWithSongs, PlaylistWithSongs, Song } from "@/api";
@@ -18,7 +19,8 @@ import type { QueueSource } from "@/queue";
 import { addToQueue, playList, playNext } from "@/stores/playback";
 import { usePlayer } from "@/stores/player";
 import { confirmAction, promptText } from "@/stores/dialog";
-import { pin, unpin, useDownloads } from "@/stores/downloads";
+import { shuffleDownloads, useDownloaded } from "@/stores/downloaded";
+import { pin, removeDownload, unpin, useDownloads } from "@/stores/downloads";
 import { moveFavorite, setFavorite, useFavorites } from "@/stores/favorites";
 import { useNetwork } from "@/stores/network";
 import {
@@ -29,12 +31,17 @@ import {
   renamePlaylist,
 } from "@/stores/playlists";
 
-const props = defineProps<{ kind: "album" | "playlist" | "favorites"; id: string }>();
+const props = defineProps<{ kind: "album" | "playlist" | "favorites" | "downloads"; id: string }>();
+
+/** What can be downloaded as a whole: Favorites can't (yet), Downloads already is. */
+const pinKind = computed(() =>
+  props.kind === "album" || props.kind === "playlist" ? props.kind : undefined,
+);
 
 // Raw responses are cached under the same keys as playback.getAlbum/getPlaylist,
-// so "Play from" in the track menu doesn't refetch. Favorites come from their store.
+// so "Play from" in the track menu doesn't refetch. Favorites and downloads come from their stores.
 const raw = useApi<AlbumWithSongs | PlaylistWithSongs>(
-  () => (props.kind === "favorites" ? undefined : `${props.kind}:${props.id}`),
+  () => (pinKind.value ? `${pinKind.value}:${props.id}` : undefined),
   (c, signal) =>
     props.kind === "album" ? c.getAlbum(props.id, { signal }) : c.getPlaylist(props.id, { signal }),
 );
@@ -53,6 +60,7 @@ interface Collection {
 }
 
 const favorites = useFavorites();
+const { songs: downloaded } = useDownloaded();
 
 // Favorites' tabs (?f=albums; songs by default).
 const FAV_TABS = ["songs", "albums"] as const;
@@ -78,6 +86,14 @@ const data = computed<Collection | undefined>(() => {
       songs: favorites.songs.value,
       albums: favorites.albums.value,
       editable: false, // reordered in place, no edit mode
+    };
+  }
+  if (props.kind === "downloads") {
+    return {
+      title: "Downloads",
+      by: "Every song on this device",
+      songs: downloaded.value,
+      editable: false,
     };
   }
   const r = raw.data.value;
@@ -152,9 +168,7 @@ async function remove() {
 }
 
 // Download (pin) the album or playlist to this device; personal devices only.
-// Favorites aren't downloadable (yet).
 const downloads = useDownloads();
-const pinKind = computed(() => (props.kind === "favorites" ? undefined : props.kind));
 const canDownload = computed(() => downloads.enabled.value && pinKind.value !== undefined);
 const pinned = computed(() => pinKind.value && downloads.pinOf(pinKind.value, props.id));
 const pinState = computed(() => {
@@ -174,6 +188,15 @@ const downloadLabel = computed(() => {
   if (done) return "Downloaded. Remove download";
   return `${downloading.value ? "Downloading" : "Waiting to download"}: ${label}. Remove download`;
 });
+const emptyText = computed(() => {
+  if (props.kind === "favorites")
+    return "No favorite songs yet. Flip the heart switch on any song.";
+  if (props.kind !== "downloads") return "No tracks.";
+  if (!downloads.enabled.value) return "Downloads aren't available on this device.";
+  return downloads.pins.value.length
+    ? "Nothing has finished downloading yet."
+    : "Nothing downloaded yet. Use Download on an album or playlist, or in a song's menu.";
+});
 async function toggleDownload() {
   const d = data.value;
   const kind = pinKind.value;
@@ -182,22 +205,18 @@ async function toggleDownload() {
     await pin(kind, props.id, d.title, d.songs, d.coverArt);
     return;
   }
-  const ok = await confirmAction({
-    title: "Remove download",
-    text: `Remove “${d.title}” from this device? Songs that are also in another download stay.`,
-    confirm: "Remove",
-  });
-  if (ok) await unpin(kind, props.id);
+  await removeDownload(kind, props.id, d.title);
 }
 
 function removeSong(index: number) {
+  if (props.kind === "downloads") return;
   if (props.kind !== "favorites") return void removeFromPlaylist(props.id, index);
   const song = data.value?.songs[index];
   if (song) setFavorite("song", song, false);
 }
 function moveSong(from: number, to: number) {
   if (props.kind === "favorites") moveFavorite(from, to);
-  else void movePlaylistSong(props.id, from, to);
+  else if (props.kind === "playlist") void movePlaylistSong(props.id, from, to);
 }
 
 function play() {
@@ -217,7 +236,10 @@ function play() {
           <div class="split-ticks"></div>
           <Platter :cover-art="data.coverArt" :still="!isThisPlaying">
             <template v-if="kind === 'favorites'" #default>
-              <span class="heart-label"><Icon name="heart" :size="40" /></span>
+              <span class="icon-label"><Icon name="heart" :size="40" /></span>
+            </template>
+            <template v-else-if="kind === 'downloads'" #default>
+              <span class="icon-label"><Icon name="download" :size="40" /></span>
             </template>
           </Platter>
           <div class="meta-card">
@@ -227,7 +249,9 @@ function play() {
                   ? "Album // side A+B"
                   : kind === "playlist"
                     ? "Playlist // mix"
-                    : "Favorites // keepers"
+                    : kind === "favorites"
+                      ? "Favorites // keepers"
+                      : "Downloads // on board"
               }}</span>
               <FavoriteSwitch v-if="album" kind="album" :item="album" />
             </div>
@@ -241,7 +265,7 @@ function play() {
             <p class="sub meta">{{ meta }}</p>
           </div>
         </div>
-        <div class="actions" :class="{ four: canDownload }">
+        <div class="actions" :class="{ four: canDownload || kind === 'downloads' }">
           <!-- Same keys as the now-playing transport. -->
           <button class="tile hero" :disabled="!data.songs.length" @click="play">
             <span class="disc">
@@ -256,6 +280,15 @@ function play() {
           <button class="tile" :disabled="!data.songs.length" @click="addToQueue(data.songs)">
             <span class="disc"><Icon name="queue" :size="17" /></span>
             <span class="micro xs">Add to Queue</span>
+          </button>
+          <button
+            v-if="kind === 'downloads'"
+            class="tile"
+            :disabled="!data.songs.length"
+            @click="shuffleDownloads"
+          >
+            <span class="disc"><Icon name="shuffle" :size="17" /></span>
+            <span class="micro xs">Shuffle</span>
           </button>
           <button
             v-if="canDownload"
@@ -328,13 +361,7 @@ function play() {
             @remove="removeSong"
             @move="moveSong"
           />
-          <p v-if="!data.songs.length" class="micro empty">
-            {{
-              kind === "favorites"
-                ? "No favorite songs yet. Flip the heart switch on any song."
-                : "No tracks."
-            }}
-          </p>
+          <p v-if="!data.songs.length" class="micro empty">{{ emptyText }}</p>
           <div v-else class="micro empty">{{ meta }}</div>
         </template>
       </div>
@@ -431,8 +458,8 @@ function play() {
   font-family: var(--font-mono);
   font-size: 0.85em;
 }
-/* Favorites' record label: a secondary-accent label with an outlined heart. */
-.heart-label {
+/* Favorites' and Downloads' record label: a secondary-accent label with an outlined icon. */
+.icon-label {
   width: 100%;
   height: 100%;
   display: grid;
@@ -440,7 +467,7 @@ function play() {
   color: var(--ink);
   background: radial-gradient(circle at 35% 30%, var(--second), var(--second-dark));
 }
-.heart-label :deep(svg) {
+.icon-label :deep(svg) {
   width: 42%;
   height: 42%;
   transform: translateY(-18%);

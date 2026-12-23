@@ -2,10 +2,13 @@
 // repeat is off, add similar songs, so the music doesn't stop. Similar songs come from
 // the server (Navidrome needs an external agent such as Last.fm for these); without them,
 // random songs of the same genre, then any random songs.
+// A queue played from Downloads goes round instead: all downloads again, reshuffled. That
+// needs no connection and streams nothing.
 
 import { watch } from "vue";
 import type { Song } from "@/api";
-import { hasNext } from "@/queue";
+import { hasNext, reshuffled } from "@/queue";
+import { useDownloaded } from "./downloaded";
 import { useNetwork } from "./network";
 import { usePlayer } from "./player";
 import { useSession } from "./session";
@@ -17,6 +20,7 @@ const { player, state, current } = usePlayer();
 const { client } = useSession();
 const { online } = useNetwork();
 const { keepPlaying } = useSettings();
+const { songs: downloaded } = useDownloaded();
 
 /** The queue item more songs were last fetched for: once per item. */
 let fetchedFor: number | undefined;
@@ -42,12 +46,17 @@ watch(
   () => {
     const q = state.value.queue;
     const item = q.items[q.index];
-    const due = keepPlaying.value && state.value.playing && online.value && q.repeat === "off";
+    const possible = q.source?.kind === "downloads" || online.value;
+    const due = keepPlaying.value && state.value.playing && possible && q.repeat === "off";
     return due && item !== undefined && !hasNext(q) ? item.key : undefined;
   },
   async (key) => {
     if (key === undefined || key === fetchedFor || !current.value) return;
     fetchedFor = key;
+    if (state.value.queue.source?.kind === "downloads") {
+      player.append(reshuffled(downloaded.value, current.value.id));
+      return;
+    }
     const inQueue = new Set(state.value.queue.items.map((i) => i.track.id));
     const songs = await moreLike(current.value, inQueue);
     // Only if it's still the end of the same queue.

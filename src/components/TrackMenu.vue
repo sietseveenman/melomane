@@ -19,7 +19,7 @@ import {
   promptNewPlaylist,
   refreshPlaylists,
 } from "@/stores/playlists";
-import { pin, unpin, useDownloads } from "@/stores/downloads";
+import { pin, removeDownload, unpin, useDownloads } from "@/stores/downloads";
 import { closeTrackMenu, useTrackMenu } from "@/stores/trackMenu";
 import Cover from "./Cover.vue";
 import Icon from "./Icon.vue";
@@ -36,6 +36,14 @@ const downloads = useDownloads();
 const songPinned = computed(() => !!song.value && !!downloads.pinOf("song", song.value.id));
 const canDownload = computed(
   () => downloads.enabled.value && !!song.value && !downloads.isStored(song.value.id),
+);
+/** Downloaded albums and playlists this song came with: removable as a whole. */
+const collectionPins = computed(() =>
+  downloads.enabled.value
+    ? downloads.pins.value.filter(
+        (p) => p.kind !== "song" && p.songs.some((s) => s.id === song.value?.id),
+      )
+    : [],
 );
 const picking = ref(false);
 /** Album link, unless we're already on that album's page. */
@@ -195,6 +203,17 @@ async function newPlaylist() {
         >
           <Icon name="download" :size="16" /> Download
         </button>
+        <button
+          v-for="p in collectionPins"
+          :key="`${p.kind}:${p.id}`"
+          class="item"
+          role="menuitem"
+          @click="run(() => removeDownload(p.kind, p.id, p.name))"
+        >
+          <Icon name="close" :size="16" />
+          <span class="grow ellipsis">Remove downloaded {{ p.kind }}</span>
+          <span class="micro xs ellipsis pin-name">{{ p.name }}</span>
+        </button>
 
         <template v-if="albumLink || song.artistId">
           <hr class="rule" />
@@ -216,6 +235,9 @@ async function newPlaylist() {
 </template>
 
 <style scoped>
+.pin-name {
+  max-width: 45%;
+}
 .menu-scrim {
   position: absolute;
   inset: 0;

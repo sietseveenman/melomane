@@ -17,6 +17,7 @@ import {
   remove,
   setRepeat,
   setShuffle,
+  reshuffled,
   shuffled,
   upcoming,
 } from "./queue";
@@ -288,5 +289,19 @@ describe("shuffled", () => {
     const out = shuffled(input, seeded(7));
     expect(input).toEqual([1, 2, 3, 4, 5, 6]);
     expect([...out].sort((a, b) => a - b)).toEqual(input);
+  });
+});
+
+describe("reshuffled", () => {
+  const songs = ["a", "b", "c"].map((id) => ({ id }));
+  it("keeps every song and never starts with the last one played", () => {
+    for (let seed = 1; seed < 50; seed++) {
+      const out = reshuffled(songs, "b", seeded(seed)).map((s) => s.id);
+      expect(out[0]).not.toBe("b");
+      expect([...out].sort()).toEqual(["a", "b", "c"]);
+    }
+  });
+  it("repeats a single song", () => {
+    expect(reshuffled([{ id: "a" }], "a")).toEqual([{ id: "a" }]);
   });
 });

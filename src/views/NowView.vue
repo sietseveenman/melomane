@@ -32,6 +32,7 @@ const volumeIcon = computed(() => {
   return v === 0 ? "mute" : v <= 1 / 3 ? "vol1" : v <= 2 / 3 ? "vol2" : "vol3";
 });
 const queue = computed(() => state.value.queue);
+const fromDownloads = computed(() => queue.value.source?.kind === "downloads");
 const upNext = computed(() =>
   queue.value.items.map((item, index) => ({ item, index })).slice(queue.value.index + 1),
 );
@@ -266,7 +267,13 @@ function removeItem(key: number) {
             </span>
           </div>
           <p v-if="!upNext.length" class="micro">
-            {{ keepPlaying ? "Similar songs follow when this one ends." : "Nothing queued." }}
+            {{
+              !keepPlaying
+                ? "Nothing queued."
+                : fromDownloads
+                  ? "Your downloads follow again, reshuffled."
+                  : "Similar songs follow when this one ends."
+            }}
           </p>
           <div ref="list" class="q-group" :class="{ dragging: drag, settling: settle }">
             <div
@@ -308,7 +315,11 @@ function removeItem(key: number) {
           <label class="keep">
             <span>
               <b>Keep playing</b>
-              <span class="micro xs">Add similar songs when the queue runs out</span>
+              <span class="micro xs">{{
+                fromDownloads
+                  ? "Reshuffle your downloads when the queue runs out"
+                  : "Add similar songs when the queue runs out"
+              }}</span>
             </span>
             <input
               v-model="keepPlaying"

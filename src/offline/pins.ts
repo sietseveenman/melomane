@@ -50,6 +50,18 @@ export function requiredSongs(pins: readonly Pin[]): Map<string, PinnedSong> {
   return out;
 }
 
+/**
+ * The pinned songs that are on the device, each once: the latest pin first, and within a
+ * pin its own order (so an album stays in track order).
+ */
+export function downloadedSongs(
+  pins: readonly Pin[],
+  stored: { has(id: string): boolean },
+): PinnedSong[] {
+  const latestFirst = [...pins].sort((a, b) => b.at - a.at);
+  return [...requiredSongs(latestFirst).values()].filter((s) => stored.has(s.id));
+}
+
 /** What to fetch and what to delete to make the stored songs match the pins. */
 export function reconcile(
   pins: readonly Pin[],

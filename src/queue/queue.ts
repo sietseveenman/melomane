@@ -8,7 +8,7 @@
 export type Repeat = "off" | "all" | "one";
 
 export interface QueueSource {
-  kind: "album" | "playlist" | "artist" | "library" | "search" | "favorites";
+  kind: "album" | "playlist" | "artist" | "library" | "search" | "favorites" | "downloads";
   id?: string;
   name: string;
 }
@@ -266,6 +266,17 @@ export function shuffled<T>(list: readonly T[], random: Random = Math.random): T
     const j = Math.floor(random() * (i + 1));
     [out[i], out[j]] = [out[j]!, out[i]!];
   }
+  return out;
+}
+
+/** Shuffled for another round after `last`: it doesn't come first, unless it's all there is. */
+export function reshuffled<T extends { id: string }>(
+  list: readonly T[],
+  last: string,
+  random: Random = Math.random,
+): T[] {
+  const out = shuffled(list, random);
+  if (out.length > 1 && out[0]!.id === last) out.push(out.shift()!);
   return out;
 }
 

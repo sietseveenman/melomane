@@ -5,10 +5,12 @@ import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import type { Album, ArtistIndex, Playlist, Song } from "@/api";
 import Cover from "@/components/Cover.vue";
+import DownloadStatus from "@/components/DownloadStatus.vue";
 import Icon from "@/components/Icon.vue";
 import Tile from "@/components/Tile.vue";
 import { useApi } from "@/composables/useApi";
 import { formatTime } from "@/format";
+import { useDownloads } from "@/stores/downloads";
 import { playAlbum, shuffleLibrary } from "@/stores/playback";
 import { promptNewPlaylist } from "@/stores/playlists";
 import { useSearchFocus } from "@/stores/searchFocus";
@@ -19,6 +21,8 @@ const FILTERS: Filter[] = ["albums", "artists", "playlists"];
 
 const route = useRoute();
 const router = useRouter();
+const { enabled: canDownload, pins, downloadingId } = useDownloads();
+const hasDownloads = computed(() => canDownload.value && pins.value.length > 0);
 const searchInput = ref<HTMLInputElement>();
 useSearchFocus(searchInput);
 
@@ -115,9 +119,14 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
           <div class="micro">Search your library</div>
           <h1 class="title-xl">Library</h1>
         </div>
-        <button class="pill" @click="shuffleLibrary">
-          <Icon name="shuffle" :size="14" /> Shuffle all
-        </button>
+        <div class="chips head-actions">
+          <RouterLink v-if="hasDownloads" to="/downloads" class="pill">
+            <Icon name="download" :size="14" /> Downloads
+          </RouterLink>
+          <button class="pill" @click="shuffleLibrary">
+            <Icon name="shuffle" :size="14" /> Shuffle all
+          </button>
+        </div>
       </div>
       <label class="field lg">
         <Icon name="search" :size="17" />
@@ -208,6 +217,7 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
             v-for="s in results.song"
             :key="s.id"
             class="track-pill"
+            :class="{ 'is-downloading': s.id === downloadingId }"
             role="button"
             tabindex="0"
             @click="playSong(s)"
@@ -218,6 +228,7 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
               <b class="ellipsis">{{ s.title }}</b>
               <span class="micro xs ellipsis">{{ s.artist }} · from {{ s.album }}</span>
             </span>
+            <DownloadStatus :id="s.id" />
             <span class="dur">{{ formatTime(s.duration ?? 0) }}</span>
             <button
               class="more"
@@ -295,6 +306,9 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
   align-items: flex-end;
   justify-content: space-between;
   gap: 14px;
+}
+.head-actions {
+  justify-content: flex-end;
 }
 .field input {
   flex: 1;

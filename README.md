@@ -21,7 +21,8 @@ and laptops. And you can downoad albums, playlists and songs to keep listening w
 - Browse and search albums, artists, playlists and favorites
 - Edit your own playlists, add songs and albums to your favorites
 - Queue with shuffle, repeat and reordering; _Keep playing_ adds similar songs when the queue runs
-  out (Navidrome needs an agent such as Last.fm for similar songs; without one it picks by genre)
+  out (Navidrome needs an agent such as Last.fm for similar songs; without one it picks by genre).
+  A queue played from Downloads starts over instead, reshuffled
 - 8-band equaliser with presets, trim, mono and balance
 - ReplayGain volume levelling (track or album)
 - Stream and download quality per device (the server transcodes)
@@ -36,8 +37,8 @@ and laptops. And you can downoad albums, playlists and songs to keep listening w
    unticked on a shared or public computer.
 2. Install it: _Add to Home Screen_ on iOS/Android, or the install button in the address bar of a
    desktop browser.
-3. Pin what you want offline from an album's, playlist's or song's menu. Downloads are managed
-   under **Settings**.
+3. Pin what you want offline from an album's, playlist's or song's menu. **Downloads**
+   (from the Library or Settings) plays everything on the device and is where you remove things.
 
 The password itself is never stored. The app keeps the Subsonic token and salt, which work like a
 password for the API: that's why shared devices keep it in `sessionStorage` only.

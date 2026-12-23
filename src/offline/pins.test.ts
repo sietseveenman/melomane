@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
-import { estimateBytes, type Pin, pinProgress, reconcile, requiredSongs } from "./pins";
+import {
+  downloadedSongs,
+  estimateBytes,
+  type Pin,
+  pinProgress,
+  reconcile,
+  requiredSongs,
+} from "./pins";
 
 const song = (id: string, extra = {}) => ({ id, title: id, ...extra });
 const pin = (kind: Pin["kind"], id: string, songs: string[]): Pin => ({
@@ -30,6 +37,15 @@ describe("pins", () => {
     const stored = new Set(["1", "2", "3"]);
     const { remove } = reconcile([pin("playlist", "p", ["2", "3"])], stored);
     expect(remove).toEqual(["1"]);
+  });
+
+  it("list the stored songs once each, latest pin first, in the pin's order", () => {
+    const pins = [
+      { ...pin("album", "a", ["1", "2"]), at: 1 },
+      { ...pin("playlist", "p", ["4", "2", "3"]), at: 2 },
+    ];
+    const songs = downloadedSongs(pins, new Set(["1", "2", "4"]));
+    expect(songs.map((s) => s.id)).toEqual(["4", "2", "1"]);
   });
 
   it("count a pin's stored songs once each", () => {

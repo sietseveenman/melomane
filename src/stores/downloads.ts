@@ -42,6 +42,12 @@ const stored = shallowRef<ReadonlyMap<string, StoredSong>>(new Map());
 const storedIds = computed<ReadonlySet<string>>(() => new Set(stored.value.keys()));
 /** The song being downloaded; `total` is an estimate when the server sends no length. */
 const active = shallowRef<{ id: string; title: string; received: number; total: number }>();
+/** The id of that song, until it's stored. A computed of its own: `active` changes with every
+ * chunk, and song rows only need to know which song it is. */
+const downloadingId = computed(() => {
+  const id = active.value?.id;
+  return id !== undefined && !storedIds.value.has(id) ? id : undefined;
+});
 /** Songs that failed this session; retried when back online or on a new pin. */
 const failed = shallowRef<ReadonlySet<string>>(new Set());
 const usage = shallowRef<{ used: number; quota: number; persisted: boolean }>();
@@ -209,6 +215,16 @@ export async function unpin(kind: PinKind, id: string) {
   void sync();
 }
 
+/** Unpin an album or playlist, after asking. */
+export async function removeDownload(kind: PinKind, id: string, name: string) {
+  const ok = await confirmAction({
+    title: "Remove download",
+    text: `Remove “${name}” from this device? Songs that are also in another download stay.`,
+    confirm: "Remove",
+  });
+  if (ok) await unpin(kind, id);
+}
+
 /** Follow a pinned playlist's changes. */
 async function updatePlaylistPin(pl: PlaylistWithSongs) {
   const p = pins.value.find((x) => x.kind === "playlist" && x.id === pl.id);
@@ -293,6 +309,7 @@ export function useDownloads() {
     pins,
     stored,
     active,
+    downloadingId,
     usage,
     isStored: (id: string) => storedIds.value.has(id),
     pinOf: (kind: PinKind, id: string) => pins.value.find((p) => p.kind === kind && p.id === id),

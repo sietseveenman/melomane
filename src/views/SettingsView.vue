@@ -1,9 +1,8 @@
 <script setup lang="ts">
 // Settings: device settings (playback, quality, a link to the equaliser), theme; at the bottom the
-// account (who's logged in, log out), downloads and server info.
+// account (who's logged in, log out), downloads (the songs are on /downloads) and server info.
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
-import Cover from "@/components/Cover.vue";
 import Icon from "@/components/Icon.vue";
 import Knob from "@/components/Knob.vue";
 import Scope from "@/components/now/Scope.vue";
@@ -12,10 +11,9 @@ import StopSwitch from "@/components/StopSwitch.vue";
 import { feedback } from "@/feedback";
 import { SOUND_LEVEL_NAMES } from "@/feedback/levels";
 import { formatBytes } from "@/format";
-import type { Pin } from "@/offline";
-import { confirmAction } from "@/stores/dialog";
 import { syncCatalog, useCatalog } from "@/stores/catalog";
-import { unpin, useDownloads } from "@/stores/downloads";
+import { shuffleDownloads, useDownloaded } from "@/stores/downloaded";
+import { useDownloads } from "@/stores/downloads";
 import { knowsConnection, useNetwork } from "@/stores/network";
 import { useApi } from "@/composables/useApi";
 import { useSession } from "@/stores/session";
@@ -54,6 +52,7 @@ const {
 } = useSettings();
 
 const downloads = useDownloads();
+const { songs: downloaded } = useDownloaded();
 const { catalog, syncing, lastError: syncError } = useCatalog();
 const { online, cellular } = useNetwork();
 /** "12 albums · synced 5 min ago". */
@@ -72,32 +71,6 @@ const activePercent = computed(() => {
   const a = downloads.active.value;
   return a?.total ? Math.min(99, Math.round((a.received / a.total) * 100)) : 0;
 });
-const kindLabel = {
-  song: "Song",
-  album: "Album",
-  playlist: "Playlist",
-} as const;
-function pinSub(p: Pin) {
-  const { done, total } = downloads.progress(p);
-  const count =
-    done < total ? `${done} of ${total} songs` : `${total} ${total === 1 ? "song" : "songs"}`;
-  return `${kindLabel[p.kind]} · ${count}`;
-}
-/** Albums and playlists open their page; a single song opens its album. */
-function pinLink(p: Pin) {
-  if (p.kind !== "song") return `/${p.kind}/${p.id}`;
-  const album = p.songs[0]?.albumId;
-  return album ? `/album/${album}` : "/";
-}
-async function removePin(p: Pin) {
-  const ok = await confirmAction({
-    title: "Remove download",
-    text: `Remove “${p.name}” from this device? Songs that are also in another download stay.`,
-    confirm: "Remove",
-  });
-  if (ok) await unpin(p.kind, p.id);
-}
-
 /** "· in use now" after the stream setting for the connection we're on. */
 const inUse = (onCellular: boolean) => (cellular.value === onCellular ? " In use now." : "");
 // Where the browser tells Wi-Fi from mobile data (Chrome on Android), one stream quality for
@@ -630,20 +603,12 @@ async function signOut() {
           <p v-if="!downloads.pins.value.length" class="micro">
             Nothing downloaded yet. Use Download on an album or playlist, or in a song's menu.
           </p>
-          <ul v-else class="pins">
-            <li v-for="p in downloads.pins.value" :key="`${p.kind}:${p.id}`">
-              <RouterLink class="pin" :to="pinLink(p)">
-                <Cover :id="p.coverArt" :size="80" />
-                <span class="t">
-                  <b class="ellipsis">{{ p.name }}</b>
-                  <span class="micro xs">{{ pinSub(p) }}</span>
-                </span>
-              </RouterLink>
-              <button class="more" :aria-label="`Remove download: ${p.name}`" @click="removePin(p)">
-                <Icon name="close" :size="14" />
-              </button>
-            </li>
-          </ul>
+          <div v-else class="chips">
+            <RouterLink to="/downloads" class="pill sm">View all</RouterLink>
+            <button class="pill sm" :disabled="!downloaded.length" @click="shuffleDownloads">
+              <Icon name="shuffle" :size="14" /> Shuffle
+            </button>
+          </div>
         </template>
       </div>
 
@@ -742,45 +707,6 @@ async function signOut() {
 }
 .sync {
   margin-left: 8px;
-}
-.pins {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.pins li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.pin {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.pin .cover {
-  width: 40px;
-  border-radius: 6px;
-}
-.pin .t {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.pin b {
-  font-size: 13px;
-}
-.more {
-  border: 0;
-  background: none;
-  padding: 8px;
-  color: var(--muted);
-  cursor: pointer;
 }
 /* Settings with a stop switch: the label left, the switch at the right, like .check. */
 .choice {
