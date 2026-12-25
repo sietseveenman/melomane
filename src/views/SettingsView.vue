@@ -590,6 +590,9 @@ async function signOut() {
               <dd>
                 {{ formatBytes(downloads.usage.value.used) }} used of
                 {{ formatBytes(downloads.usage.value.quota) }} available to melomane
+                <span class="micro xs">
+                  · includes songs, cached cover art, library data and the app itself
+                </span>
                 <span v-if="!downloads.usage.value.persisted" class="micro xs">
                   · the browser may clear it when space runs low
                 </span>
