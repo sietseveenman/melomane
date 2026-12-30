@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Variant A header, desktop only (a-top): console with Home, Search, Favorites and
-// Settings keys, rendered at the top of the scrolling <main> so it scrolls with the
+// Variant A header, desktop only (a-top): console with Home, Search, Favorites,
+// Radio and Settings keys, rendered at the top of the scrolling <main> so it scrolls with the
 // page. Phones have no header: their navigation, settings and queue keys live in the
 // dock (PlayerBar).
 import { computed } from "vue";
@@ -36,6 +36,24 @@ const searchTarget = computed(() => (route.name === "library" ? route.fullPath :
         <Icon name="home" :size="16" />
       </RouterLink>
       <RouterLink
+        to="/settings"
+        class="tile sm key"
+        :class="{ 'is-on': route.name === 'settings' }"
+        :aria-current="route.name === 'settings' ? 'page' : undefined"
+        aria-label="Settings"
+      >
+        <Icon name="settings" :size="16" />
+      </RouterLink>
+      <RouterLink
+        to="/radio"
+        class="tile sm key"
+        :class="{ 'is-on': route.name === 'radio' }"
+        :aria-current="route.name === 'radio' ? 'page' : undefined"
+        aria-label="Radio"
+      >
+        <Icon name="radio" :size="16" />
+      </RouterLink>
+      <RouterLink
         :to="searchTarget"
         class="tile sm key"
         :class="{ 'is-on': route.name === 'library' }"
@@ -52,15 +70,6 @@ const searchTarget = computed(() => (route.name === "library" ? route.fullPath :
         aria-label="Favorites"
       >
         <Icon name="heart" :size="16" />
-      </RouterLink>
-      <RouterLink
-        to="/settings"
-        class="tile sm key"
-        :class="{ 'is-on': route.name === 'settings' }"
-        :aria-current="route.name === 'settings' ? 'page' : undefined"
-        aria-label="Settings"
-      >
-        <Icon name="settings" :size="16" />
       </RouterLink>
     </div>
   </header>

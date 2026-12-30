@@ -31,6 +31,9 @@ const PATHS = {
   plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
   close: '<line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>',
   grip: '<circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/>',
+  // An aerial on a set, with a speaker and a tuning dial.
+  radio:
+    '<rect x="3" y="9" width="18" height="12" rx="2"/><line x1="6" y1="9" x2="17" y2="3"/><circle cx="8.5" cy="15" r="2.2"/><line x1="14.5" y1="13" x2="17.5" y2="13"/><line x1="14.5" y1="17" x2="17.5" y2="17"/>',
   search: '<circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeOff:

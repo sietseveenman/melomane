@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Mini player: a bottom dock on phones, a transport bar on
 // desktop. Both are rendered; container queries in tactile.css show one. The dock's
-// top row is the phone navigation (phones have no header): Home, Library, Favorites and
-// Settings keys. It's always there; the now-playing row is its bottom row, and tapping it
+// top row is the phone navigation (phones have no header): Radio, Settings, Library and
+// Favorites keys. It's always there; the now-playing row is its bottom row, and tapping it
 // opens Now Playing (which also has the equaliser).
 //
 // Both float over the page and slide with transforms only (no layout animation):
@@ -67,12 +67,12 @@ const subtitle = computed(() =>
       </div>
       <div class="keybed row">
         <RouterLink
-          to="/"
+          to="/radio"
           class="tile"
-          :class="{ 'is-on': route.name === 'home' }"
-          aria-label="Home"
+          :class="{ 'is-on': route.name === 'radio' }"
+          aria-label="Radio"
         >
-          <Icon name="home" />
+          <Icon name="radio" />
         </RouterLink>
         <RouterLink
           to="/settings"

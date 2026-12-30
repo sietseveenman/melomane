@@ -42,6 +42,7 @@ export const router = createRouter({
       component: () => import("@/views/ArtistView.vue"),
       props: true,
     },
+    { path: "/radio", name: "radio", component: () => import("@/views/RadioView.vue") },
     { path: "/now", name: "now", component: () => import("@/views/NowView.vue") },
     {
       path: "/equaliser",
