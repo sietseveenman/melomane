@@ -8,12 +8,6 @@ export function formatTime(seconds: number): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
 
-/** Seconds → "42 min" or "1 h 12 min". */
-export function formatDuration(seconds: number): string {
-  const min = Math.round(seconds / 60);
-  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
-}
-
 /** Bytes → "820 KB", "48 MB", "3.2 GB". */
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) bytes = 0;

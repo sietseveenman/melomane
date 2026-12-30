@@ -27,7 +27,7 @@ and laptops. And you can downoad albums, playlists and songs to keep listening w
 - ReplayGain volume levelling (track or album)
 - Stream and download quality per device (the server transcodes)
 - Lock screen and media key controls (Media Session)
-- Theming: Make it your own by customizing chassis tone, accent colours, film grain, relief and corner radius and more.
+- Theming: Make it your own by customizing chassis tone, background, button, accent and display colours, film grain, relief and corner radius and more.
 - Haptics (Android, iOS 18+) and synthesized UI sounds, both adjustable
 
 ## Using it
@@ -60,7 +60,7 @@ password for the API: that's why shared devices keep it in `sessionStorage` only
   - **Media Session** handles the lock screen and media keys
 - A typed OpenSubsonic client (`src/api/`) with token authentication
 
-The core logic (queue, sync, offline actions, pins, favorites, history, catalog, palette) lives in
+The core logic (queue, sync, offline actions, pins, favorites, history, catalog) lives in
 framework-free modules with unit tests next to them (`*.test.ts`). The Vue stores do the I/O and
 timing around them.
 
@@ -184,4 +184,5 @@ as long as you set up the SPA fallback and the cache headers described above.
 
 ## License
 
-[0BSD](LICENSE): do what you like with it.
+[0BSD](LICENSE): do what you like with it. The wood textures are scans by
+[Poly Haven](https://polyhaven.com) (CC0).

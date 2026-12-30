@@ -21,11 +21,20 @@ const PATHS = {
   more: '<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>',
   queue:
     '<line x1="4" y1="6" x2="16" y2="6"/><line x1="4" y1="12" x2="12" y2="12"/><line x1="4" y1="18" x2="10" y2="18"/><polygon points="16 13 21 16 16 19 16 13" fill="currentColor"/>',
+  // Lists like the queue's, with a note (a playlist) or a plus (add to one).
+  playlist:
+    '<line x1="4" y1="6" x2="13" y2="6"/><line x1="4" y1="12" x2="11" y2="12"/><line x1="4" y1="18" x2="9" y2="18"/><path d="M17.5 17.5V5.5l3.5 2"/><circle cx="15.3" cy="17.5" r="2.2" fill="currentColor"/>',
+  playlistAdd:
+    '<line x1="4" y1="6" x2="16" y2="6"/><line x1="4" y1="12" x2="11" y2="12"/><line x1="4" y1="18" x2="10" y2="18"/><line x1="17.5" y1="12.5" x2="17.5" y2="19.5"/><line x1="14" y1="16" x2="21" y2="16"/>',
+  album: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/>',
   down: '<polyline points="6 9 12 15 18 9"/>',
   plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
   close: '<line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>',
   grip: '<circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/>',
   search: '<circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff:
+    '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><line x1="4" y1="3" x2="20" y2="21"/>',
   back: '<polyline points="15 6 9 12 15 18"/>',
   forward: '<polyline points="9 6 15 12 9 18"/>',
   settings:
@@ -34,6 +43,13 @@ const PATHS = {
   dice: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/><circle cx="15" cy="9" r="1" fill="currentColor"/><circle cx="9" cy="15" r="1" fill="currentColor"/>',
   download:
     '<line x1="12" y1="4" x2="12" y2="15"/><polyline points="7 10 12 15 17 10"/><line x1="5" y1="20" x2="19" y2="20"/>',
+  upload:
+    '<line x1="12" y1="15" x2="12" y2="4"/><polyline points="7 9 12 4 17 9"/><line x1="5" y1="20" x2="19" y2="20"/>',
+  undo: '<polyline points="9 14 4 9 9 4"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  redo: '<polyline points="15 14 20 9 15 4"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+  // Back to the factory settings: a full turn, where undo is a U-turn.
+  reset:
+    '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><polyline points="3 3 3 8 8 8"/>',
   heart:
     '<path d="M12 8C13.1 4.9 14.6 3 16.5 3A5.5 5.5 0 0 1 22 8.5c0 2.3-1.5 4-3 5.5l-7 7-7-7C3.5 12.5 2 10.8 2 8.5A5.5 5.5 0 0 1 7.5 3c1.9 0 3.4 1.9 4.5 5Z"/>',
   // Volume: one to three arcs around the speaker (centre 13,12), by level.

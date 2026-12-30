@@ -58,7 +58,6 @@ defineEmits<{ click: [] }>();
 <style scoped>
 button.album-tile {
   font: inherit;
-  color: inherit;
 }
 .art {
   position: relative;
@@ -79,8 +78,10 @@ button.album-tile {
 .album-tile:active .play-key {
   transform: scale(0.96);
   box-shadow:
-    inset 3px 3px 7px rgba(0, 0, 0, 0.35),
-    inset -2px -2px 5px rgba(255, 255, 255, 0.2);
+    0 0 0 2px var(--bed),
+    0 1px 2px 2px rgba(0, 0, 0, 0.35),
+    inset 0 1.2px 1px var(--key-glint),
+    inset 0 -1px 1.5px var(--key-edge);
 }
 .text b {
   display: block;
@@ -117,7 +118,7 @@ button.album-tile {
   outline: none;
 }
 .has-fav:has(.stretch:focus-visible) {
-  outline: 2px solid var(--hero);
+  outline: 2px solid var(--hero-mark);
   outline-offset: 2px;
 }
 /* Pressing the switch mustn't press the card. */

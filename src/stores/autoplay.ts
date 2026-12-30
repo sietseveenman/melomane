@@ -54,14 +54,14 @@ watch(
     if (key === undefined || key === fetchedFor || !current.value) return;
     fetchedFor = key;
     if (state.value.queue.source?.kind === "downloads") {
-      player.append(reshuffled(downloaded.value, current.value.id));
+      player.addToQueue(reshuffled(downloaded.value, current.value.id));
       return;
     }
     const inQueue = new Set(state.value.queue.items.map((i) => i.track.id));
     const songs = await moreLike(current.value, inQueue);
     // Only if it's still the end of the same queue.
     const q = state.value.queue;
-    if (songs.length && q.items[q.index]?.key === key && !hasNext(q)) player.append(songs);
+    if (songs.length && q.items[q.index]?.key === key && !hasNext(q)) player.addToQueue(songs);
   },
   { immediate: true },
 );

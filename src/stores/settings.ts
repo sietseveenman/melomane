@@ -22,6 +22,7 @@ const KEEP_PLAYING_KEY = "melomane.keepPlaying";
 const VISUALIZER_KEY = "melomane.visualizer";
 const HAPTICS_KEY = "melomane.haptics";
 const KEYBOARD_KEY = "melomane.keyboardShortcuts";
+const COLOR_NAMES_KEY = "melomane.colorNames";
 
 /** Play/pause spin up and down like a record player. On by default. */
 const turntable = ref(localStorage.getItem(TURNTABLE_KEY) !== "off");
@@ -91,6 +92,10 @@ watch(haptics, (level) => localStorage.setItem(HAPTICS_KEY, level));
 const keyboardShortcuts = ref(localStorage.getItem(KEYBOARD_KEY) !== "off");
 watch(keyboardShortcuts, (on) => localStorage.setItem(KEYBOARD_KEY, on ? "on" : "off"));
 
+/** The theme editor's colour buttons carry their names (Settings). Off by default. */
+const colorNames = ref(localStorage.getItem(COLOR_NAMES_KEY) === "on");
+watch(colorNames, (on) => localStorage.setItem(COLOR_NAMES_KEY, on ? "on" : "off"));
+
 export function useSettings() {
   return {
     turntable,
@@ -107,5 +112,6 @@ export function useSettings() {
     visualizer,
     haptics,
     keyboardShortcuts,
+    colorNames,
   };
 }

@@ -69,15 +69,10 @@ function toggleEq(on: boolean) {
 
 <template>
   <div class="page">
-    <div>
-      <div class="micro">Sound</div>
-      <h1 class="title-xl">Equaliser</h1>
-    </div>
-
     <div class="eq-row">
       <div class="eq-controls">
         <div class="module">
-          <label class="check">
+          <label class="check plate-head">
             <span>
               <b>Equaliser</b>
               <span class="micro xs">Eight bands, ±12 dB.</span>
@@ -109,7 +104,7 @@ function toggleEq(on: boolean) {
               {{ name }}
             </button>
           </div>
-          <div class="well eq-bands" :class="{ off: !equaliser.on }">
+          <div class="eq-bands" :class="{ off: !equaliser.on }">
             <div v-for="(hz, i) in EQ_BANDS" :key="hz" class="eq-band">
               <span class="val">{{ fmtDb(equaliser.gains[i]!) }}</span>
               <Slider
@@ -121,6 +116,7 @@ function toggleEq(on: boolean) {
                 @change="setBand(i, $event)"
               />
               <span class="micro">{{ fmtHz(hz) }}</span>
+              <span v-if="i < EQ_BANDS.length - 1" class="scale" aria-hidden="true"></span>
             </div>
           </div>
 
@@ -175,30 +171,32 @@ function toggleEq(on: boolean) {
               @change="feedback.toggle(mono)"
             />
           </label>
-        </div>
 
-        <p class="micro xs note">
-          Trim sets the level going into the equaliser; above 0 dB a limiter keeps peaks from
-          clipping. Once the equaliser, trim, balance or mono is used, music plays through the
-          browser's audio engine until the app reloads; some phones then pause it with the screen
-          locked.
-        </p>
+          <p class="micro xs note">
+            Trim sets the level going into the equaliser; above 0 dB a limiter keeps peaks from
+            clipping. Once the equaliser, trim, balance or mono is used, music plays through the
+            browser's audio engine until the app reloads; some phones then pause it with the screen
+            locked.
+          </p>
+        </div>
       </div>
 
-      <Scope demo class="sample">
-        <div class="sample-row">
-          <span class="crt-num ph">A1</span>
-          <PhosphorCover :id="current?.coverArt" :size="96" />
-          <span class="txt">
-            <b class="ellipsis">{{ current?.title ?? "Paduac" }}</b>
-            <span class="s ellipsis">{{ current?.artist ?? "Side A / 180mm" }}</span>
-          </span>
-          <span class="when">
-            <span class="crt-num ph">1:12 / 2:43</span>
-            <span class="s ph2">Opus 160</span>
-          </span>
-        </div>
-      </Scope>
+      <div class="module deck">
+        <Scope demo class="sample">
+          <div class="sample-row">
+            <span class="crt-num ph">A1</span>
+            <PhosphorCover :id="current?.coverArt" :size="96" />
+            <span class="txt">
+              <b class="ellipsis">{{ current?.title ?? "Paduac" }}</b>
+              <span class="s ellipsis">{{ current?.artist ?? "Side A / 180mm" }}</span>
+            </span>
+            <span class="when">
+              <span class="crt-num ph">1:12 / 2:43</span>
+              <span class="s ph2">Opus 160</span>
+            </span>
+          </div>
+        </Scope>
+      </div>
     </div>
   </div>
 </template>
@@ -220,11 +218,13 @@ function toggleEq(on: boolean) {
   margin: 0;
 }
 .check .switch:focus-visible {
-  outline: 2px solid var(--hero);
+  outline: 2px solid var(--hero-mark);
   outline-offset: 2px;
 }
 .note {
-  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  line-height: 1.6;
 }
 /* L and R in the corners below the balance scale's ends, taking no width of their own. */
 .balance {
@@ -278,22 +278,61 @@ function toggleEq(on: boolean) {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 4px;
-  padding: 14px 8px;
-  transition: opacity 0.2s;
 }
-/* Off: the bands stay movable (moving one switches it on), just dimmed. */
-.eq-bands.off {
-  opacity: 0.55;
+/* Off: the bands stay movable (moving one switches it on); their color and labels dim, the
+   handles stay solid. */
+.eq-bands.off .val,
+.eq-bands.off .micro {
+  opacity: 0.5;
+}
+.eq-bands.off :deep(.fill) {
+  opacity: 0.3;
+}
+.eq-bands.off :deep(.thumb) {
+  --line: #b9a68f;
 }
 .eq-band {
+  --label: 14px; /* line height of the value and frequency around the slider */
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
+.eq-band .val,
+.eq-band .micro {
+  line-height: var(--label);
+}
+/* The scale printed between two bands, along the handles' travel: 13 ticks over ±12 dB, so
+   2 dB apart, the ends and the middle longer. */
+.eq-band .scale {
+  --tick: color-mix(in srgb, var(--ink) 38%, transparent);
+  --inset: calc(var(--label) + 8px + 1px + 28px * 0.68 + 3px); /* to the end of the travel */
+  position: absolute;
+  top: calc(var(--inset) - 0.75px);
+  bottom: calc(var(--inset) - 0.75px);
+  right: -6px; /* centred on the 4px gap */
+  width: 8px;
+  background:
+    linear-gradient(var(--tick) 0 0) top / 100% 1.5px no-repeat,
+    linear-gradient(var(--tick) 0 0) center / 100% 1.5px no-repeat,
+    linear-gradient(var(--tick) 0 0) bottom / 100% 1.5px no-repeat,
+    repeating-linear-gradient(
+        180deg,
+        var(--tick) 0 1.5px,
+        transparent 1.5px calc((100% - 1.5px) / 12)
+      )
+      center / 4px 100% no-repeat;
+}
+/* No room between the slots. */
+@container dev (max-width: 350px) {
+  .eq-band .scale {
+    display: none;
+  }
+}
 .eq-band .val {
-  font: 700 10px var(--font-mono);
+  font: 700 10px / var(--label) var(--font-mono);
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }

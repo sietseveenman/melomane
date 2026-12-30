@@ -1,7 +1,9 @@
 <script setup lang="ts">
-// Track menu: Play from (album + playlists that contain the song),
-// play next, add to queue, add to playlist, go to album/artist. Bottom sheet on phones,
-// popover on desktop. "Add to playlist…" swaps the menu for a picker of your playlists.
+// Track menu: a numpad of icon keys under the song. Play next, add to queue, add to playlist;
+// go to album/artist, download; and along the bottom play from its album (the wide key) or
+// from a playlist that contains it. Every key keeps its place: one that doesn't apply is
+// disabled. Keys that need a choice swap the numpad for a list. Bottom sheet on phones,
+// popover on desktop.
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import type { Playlist } from "@/api";
@@ -20,8 +22,10 @@ import {
   refreshPlaylists,
 } from "@/stores/playlists";
 import { pin, removeDownload, unpin, useDownloads } from "@/stores/downloads";
+import type { Pin } from "@/offline/pins";
 import { closeTrackMenu, useTrackMenu } from "@/stores/trackMenu";
 import Cover from "./Cover.vue";
+import DownloadIcon from "./DownloadIcon.vue";
 import Icon from "./Icon.vue";
 
 const { state } = useTrackMenu();
@@ -32,20 +36,36 @@ const playlists = ref<Playlist[]>();
 
 const song = computed(() => state.value?.song);
 const downloads = useDownloads();
-/** Download for a single song: only when it isn't stored yet, or was pinned on its own. */
-const songPinned = computed(() => !!song.value && !!downloads.pinOf("song", song.value.id));
+/** The song's own download, and downloaded albums and playlists it came with: each is
+ * removable as a whole. */
+const songPins = computed(() =>
+  downloads.enabled.value
+    ? downloads.pins.value.filter((p) => p.songs.some((s) => s.id === song.value?.id))
+    : [],
+);
 const canDownload = computed(
   () => downloads.enabled.value && !!song.value && !downloads.isStored(song.value.id),
 );
-/** Downloaded albums and playlists this song came with: removable as a whole. */
-const collectionPins = computed(() =>
-  downloads.enabled.value
-    ? downloads.pins.value.filter(
-        (p) => p.kind !== "song" && p.songs.some((s) => s.id === song.value?.id),
-      )
-    : [],
-);
-const picking = ref(false);
+const downloadState = computed(() => {
+  const id = song.value?.id;
+  if (id === undefined) return "idle";
+  if (downloads.isStored(id)) return "saved";
+  return downloads.downloadingId.value === id ? "downloading" : "idle";
+});
+const downloadLabel = computed(() => {
+  const [first, ...rest] = songPins.value;
+  if (!first) return "Download";
+  if (rest.length) return "Remove download…";
+  return first.kind === "song" ? "Remove download" : `Remove downloaded ${first.kind}`;
+});
+
+/** The list shown instead of the numpad. */
+const picking = ref<"add" | "play" | "downloads">();
+const PICK_TITLES = {
+  add: "Add to playlist",
+  play: "Play from playlist",
+  downloads: "Remove download",
+};
 /** Album link, unless we're already on that album's page. */
 const albumLink = computed(() => {
   const id = song.value?.albumId;
@@ -54,7 +74,7 @@ const albumLink = computed(() => {
 
 watch(song, async (s) => {
   playlists.value = undefined;
-  picking.value = false;
+  picking.value = undefined;
   if (!s) return;
   try {
     const found = await playlistsContaining(s.id);
@@ -70,8 +90,8 @@ const position = computed(() => {
   const device = menu.value?.closest(".device")?.getBoundingClientRect();
   if (!s || !device) return {};
   return {
-    "--mx": `${Math.max(8, Math.min(s.x - device.left - 300, device.width - 340))}px`,
-    "--my": `${Math.max(8, Math.min(s.y - device.top, device.height - 440))}px`,
+    "--mx": `${Math.max(8, Math.min(s.x - device.left - 260, device.width - 288))}px`,
+    "--my": `${Math.max(8, Math.min(s.y - device.top, device.height - 368))}px`,
   };
 });
 
@@ -82,14 +102,27 @@ function run(action: () => unknown) {
 }
 const go = (path: string) => run(() => router.push(path));
 
+/** A song's own download goes right away; an album or playlist asks first. */
+function removePin(p: Pin) {
+  run(() => (p.kind === "song" ? unpin("song", p.id) : removeDownload(p.kind, p.id, p.name)));
+}
+function toggleDownload() {
+  const s = song.value;
+  const [first, ...rest] = songPins.value;
+  if (!s) return;
+  if (!first) run(() => pin("song", s.id, s.title, [s], s.coverArt));
+  else if (rest.length) picking.value = "downloads";
+  else removePin(first);
+}
+
 // Playlist picker: your own playlists, newest change first; ones that already have the
 // song are marked (adding again is allowed: playlists can hold duplicates).
 const all = useApi<Playlist[]>(
-  () => (picking.value ? "playlists" : undefined),
+  () => (picking.value === "add" ? "playlists" : undefined),
   (c, signal) => c.getPlaylists({ signal }),
 );
 // The cached list may be stale (playlists made in another app or tab): refresh it.
-watch(picking, (on) => on && void refreshPlaylists());
+watch(picking, (list) => list === "add" && void refreshPlaylists());
 const own = computed(() =>
   (all.data.value ?? [])
     .filter(isOwnPlaylist)
@@ -116,32 +149,64 @@ async function newPlaylist() {
     >
       <template v-if="song && picking">
         <div class="head">
-          <button class="tile sm back" aria-label="Back" @click="picking = false">
+          <button class="tile sm back" aria-label="Back" @click="picking = undefined">
             <Icon name="back" :size="16" />
           </button>
           <div class="head-text">
-            <span class="micro xs">Add to playlist</span>
+            <span class="micro xs">{{ PICK_TITLES[picking] }}</span>
             <b class="ellipsis">{{ song.title }}</b>
           </div>
         </div>
-        <button class="item" role="menuitem" @click="newPlaylist">
-          <Icon name="plus" :size="16" /> New playlist…
-        </button>
-        <div v-if="own.length" class="well from">
+        <template v-if="picking === 'add'">
+          <button class="item" role="menuitem" @click="newPlaylist">
+            <Icon name="plus" :size="16" /> New playlist…
+          </button>
+          <div v-if="own.length" class="well from">
+            <button
+              v-for="p in own"
+              :key="p.id"
+              class="item"
+              role="menuitem"
+              @click="run(() => addToPlaylist(p.id, [song!]))"
+            >
+              <Cover :id="p.coverArt" :size="64" />
+              <span class="grow ellipsis">{{ p.name }}</span>
+              <span class="micro xs">{{ contains(p.id) ? "Has it" : `${p.songCount}` }}</span>
+            </button>
+          </div>
+          <span v-else-if="all.loading.value" class="micro xs searching">Loading playlists…</span>
+          <p v-if="all.error.value" class="micro hot searching">{{ all.error.value }}</p>
+        </template>
+        <template v-else-if="picking === 'play'">
+          <div v-if="playlists?.length" class="well from">
+            <button
+              v-for="p in playlists"
+              :key="p.id"
+              class="item"
+              role="menuitem"
+              @click="run(() => playPlaylist(p.id, song!.id))"
+            >
+              <Cover :id="p.coverArt" :size="64" />
+              <span class="grow ellipsis">{{ p.name }}</span>
+            </button>
+          </div>
+          <span v-else class="micro xs searching">{{
+            playlists ? "Not in any playlist." : "Looking in playlists…"
+          }}</span>
+        </template>
+        <div v-else class="well from">
           <button
-            v-for="p in own"
-            :key="p.id"
+            v-for="p in songPins"
+            :key="`${p.kind}:${p.id}`"
             class="item"
             role="menuitem"
-            @click="run(() => addToPlaylist(p.id, [song!]))"
+            @click="removePin(p)"
           >
             <Cover :id="p.coverArt" :size="64" />
             <span class="grow ellipsis">{{ p.name }}</span>
-            <span class="micro xs">{{ contains(p.id) ? "Has it" : `${p.songCount}` }}</span>
+            <span class="micro xs">{{ p.kind }}</span>
           </button>
         </div>
-        <span v-else-if="all.loading.value" class="micro xs searching">Loading playlists…</span>
-        <p v-if="all.error.value" class="micro hot searching">{{ all.error.value }}</p>
       </template>
 
       <template v-else-if="song">
@@ -152,101 +217,117 @@ async function newPlaylist() {
             <span class="micro xs ellipsis">{{ song.artist }}</span>
           </div>
         </div>
-        <span class="micro label">Play from</span>
-        <div class="well from">
+        <div class="numpad keybed" role="none">
           <button
-            v-if="song.albumId"
-            class="item"
+            class="tile"
             role="menuitem"
-            @click="run(() => playAlbum(song!.albumId!, song!.id))"
+            title="Play next"
+            aria-label="Play next"
+            @click="run(() => playNext([song!]))"
           >
-            <Cover :id="song.coverArt" :size="64" />
-            <span class="grow ellipsis">{{ song.album }}</span>
-            <span class="micro xs">Album</span>
+            <Icon name="next" :size="20" />
           </button>
           <button
-            v-for="p in playlists"
-            :key="p.id"
-            class="item"
+            class="tile"
             role="menuitem"
-            @click="run(() => playPlaylist(p.id, song!.id))"
+            title="Add to queue"
+            aria-label="Add to queue"
+            @click="run(() => addToQueue([song!]))"
           >
-            <Cover :id="p.coverArt" :size="64" />
-            <span class="grow ellipsis">{{ p.name }}</span>
-            <span class="micro xs">Playlist</span>
-          </button>
-          <span v-if="!playlists" class="micro xs searching">Looking in playlists…</span>
-        </div>
-
-        <button class="item" role="menuitem" @click="run(() => playNext([song!]))">
-          <Icon name="next" :size="16" /> Play next
-        </button>
-        <button class="item" role="menuitem" @click="run(() => addToQueue([song!]))">
-          <Icon name="queue" :size="16" /> Add to queue
-        </button>
-        <button class="item" role="menuitem" @click="picking = true">
-          <Icon name="plus" :size="16" /> Add to playlist…
-        </button>
-        <button
-          v-if="songPinned"
-          class="item"
-          role="menuitem"
-          @click="run(() => unpin('song', song!.id))"
-        >
-          <Icon name="close" :size="16" /> Remove download
-        </button>
-        <button
-          v-else-if="canDownload"
-          class="item"
-          role="menuitem"
-          @click="run(() => pin('song', song!.id, song!.title, [song!], song!.coverArt))"
-        >
-          <Icon name="download" :size="16" /> Download
-        </button>
-        <button
-          v-for="p in collectionPins"
-          :key="`${p.kind}:${p.id}`"
-          class="item"
-          role="menuitem"
-          @click="run(() => removeDownload(p.kind, p.id, p.name))"
-        >
-          <Icon name="close" :size="16" />
-          <span class="grow ellipsis">Remove downloaded {{ p.kind }}</span>
-          <span class="micro xs ellipsis pin-name">{{ p.name }}</span>
-        </button>
-
-        <template v-if="albumLink || song.artistId">
-          <hr class="rule" />
-          <button v-if="albumLink" class="item" role="menuitem" @click="go(albumLink)">
-            <Icon name="library" :size="16" /> Go to album
+            <Icon name="queue" :size="20" />
           </button>
           <button
-            v-if="song.artistId"
-            class="item"
+            class="tile"
             role="menuitem"
+            title="Add to playlist…"
+            aria-label="Add to playlist…"
+            @click="picking = 'add'"
+          >
+            <Icon name="playlistAdd" :size="20" />
+          </button>
+          <button
+            class="tile"
+            role="menuitem"
+            title="Go to album"
+            aria-label="Go to album"
+            :disabled="!albumLink"
+            @click="go(albumLink!)"
+          >
+            <Icon name="album" :size="20" />
+          </button>
+          <button
+            class="tile"
+            role="menuitem"
+            title="Go to artist"
+            aria-label="Go to artist"
+            :disabled="!song.artistId"
             @click="go(`/artist/${song.artistId}`)"
           >
-            <Icon name="user" :size="16" /> Go to artist
+            <Icon name="user" :size="20" />
           </button>
-        </template>
+          <button
+            class="tile"
+            :class="{ 'is-on': songPins.length, 'is-downloading': downloadState === 'downloading' }"
+            role="menuitem"
+            :title="downloadLabel"
+            :aria-label="downloadLabel"
+            :disabled="!songPins.length && !canDownload"
+            @click="toggleDownload"
+          >
+            <DownloadIcon :state="downloadState" :size="20" />
+          </button>
+          <button
+            class="tile hero wide"
+            role="menuitem"
+            title="Play from album"
+            aria-label="Play from album"
+            :disabled="!song.albumId"
+            @click="run(() => playAlbum(song!.albumId!, song!.id))"
+          >
+            <Icon name="play" :size="20" />
+          </button>
+          <!-- Stays enabled while the playlists are looked up; the list says so. -->
+          <button
+            class="tile"
+            role="menuitem"
+            title="Play from playlist…"
+            aria-label="Play from playlist…"
+            :disabled="playlists?.length === 0"
+            @click="picking = 'play'"
+          >
+            <Icon name="playlist" :size="20" />
+          </button>
+        </div>
       </template>
     </div>
   </div>
 </template>
 
 <style scoped>
-.pin-name {
-  max-width: 45%;
-}
 .menu-scrim {
   position: absolute;
   inset: 0;
   z-index: 30;
-  background: rgba(28, 27, 25, 0.25);
-  display: none;
+  /* The backdrop fades both ways; while it fades out, clicks already go through. */
+  background: rgba(0, 0, 0, 0);
+  backdrop-filter: blur(0);
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    background-color 0.2s ease,
+    backdrop-filter 0.2s ease,
+    visibility 0.2s;
 }
 .menu-scrim.is-on {
-  display: block;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(2px);
+  visibility: visible;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-scrim {
+    transition: none;
+  }
 }
 .menu {
   position: absolute;
@@ -266,8 +347,8 @@ async function newPlaylist() {
     top: var(--my);
     right: auto;
     bottom: auto;
-    width: 320px;
-    max-height: 440px;
+    width: 280px;
+    max-height: 360px;
   }
 }
 .item {
@@ -312,8 +393,17 @@ async function newPlaylist() {
   display: flex;
   flex-direction: column;
 }
-.label {
-  padding: 0 6px;
+/* Three columns; the bottom row starts with a double-width key, like a numpad's 0. */
+.numpad {
+  flex: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 76px;
+}
+.numpad .tile {
+  padding: 0;
+}
+.numpad .wide {
+  grid-column: span 2;
 }
 .from {
   padding: 6px;

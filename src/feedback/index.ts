@@ -7,14 +7,17 @@ import { watch } from "vue";
 import { useSettings } from "@/stores/settings";
 import { buzz } from "./haptics";
 import { SOUND_LEVELS } from "./levels";
-import { play, setVolume, wake } from "./sfx";
+import { play, rub, setVolume, wake } from "./sfx";
 import {
   crossesDetent,
   detentVoice,
+  endStopVoice,
   isKeyKind,
   keyUpVoice,
   keyVoice,
   type KeyKind,
+  reachesEnd,
+  rubVoice,
   snapVoice,
   toggleVoice,
 } from "./voices";
@@ -36,11 +39,31 @@ if (typeof document !== "undefined") {
   document.addEventListener("keydown", onGesture, { capture: true, passive: true });
 }
 
+/** When a slider last moved, for its speed. */
+let slidAt = 0;
+/** The longest a move counts as taking (ms): moving on after a pause isn't slow. */
+const SLIDE_GAP_MS = 32;
+
 export const feedback = {
   /** A knob moved from `from` to `to` (0..1); clicks when it passes a detent. */
   knob(from: number, to: number) {
     if (!crossesDetent(from, to)) return;
     if (soundOn()) play(detentVoice(to));
+    buzz("detent", haptics.value);
+  },
+  /**
+   * A slider's handle dragged from `from` to `to` (0..1) along `length` px: rubs, louder
+   * the faster it goes, and knocks when it reaches an end. Only the knock is felt.
+   */
+  slide(from: number, to: number, length: number) {
+    const px = Math.abs(to - from) * length;
+    if (px < 0.01) return; // held still, or against an end
+    const now = performance.now();
+    const speed = px / Math.min(SLIDE_GAP_MS, Math.max(1, now - slidAt));
+    slidAt = now;
+    if (soundOn()) rub(rubVoice(speed));
+    if (!reachesEnd(from, to)) return;
+    if (soundOn()) play(endStopVoice(speed));
     buzz("detent", haptics.value);
   },
   /** A toggle switch flipped to `on`. */

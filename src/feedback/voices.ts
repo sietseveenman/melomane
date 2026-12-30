@@ -1,7 +1,8 @@
 // Recipes for the controls' mechanical sounds. Knobs
 // and switches: a short burst of decaying noise through a bandpass filter. Buttons
 // ("thock"): a longer burst over a falling
-// triangle-wave thud. Pure data, so it's testable without Web Audio; src/feedback/sfx.ts
+// triangle-wave thud. Sliders: a continuous rub that follows the hand's speed, and a knock
+// at either end. Pure data, so it's testable without Web Audio; src/feedback/sfx.ts
 // plays them.
 
 /** A knob's travel, 0..1, is cut into this many detents; crossing one clicks. */
@@ -60,6 +61,43 @@ export const detentVoice = (v: number, random: Random = Math.random) =>
 /** A slide switch snapping into a stop; `pitch` around 1 tells the stops apart. */
 export const snapVoice = (pitch = 1, random: Random = Math.random) =>
   vary({ freq: 2650 * pitch, q: 2.6, gain: 0.24, decay: 0.014 }, random);
+
+/** A slider's handle rubbing along its slot: filtered noise for as long as it moves. */
+export interface Rub {
+  /** Bandpass centre (Hz): brighter the faster it moves. */
+  freq: number;
+  gain: number;
+}
+
+/** The rub's bandpass Q: wide, so it's a soft hiss without a pitch of its own. */
+export const RUB_Q = 0.8;
+/** The speed (px/ms) at which the rub is at its loudest and brightest. */
+const RUB_FULL_SPEED = 2;
+/** How loud sliders are, rub and knock together: barely there, under the music. */
+const SLIDER_LEVEL = 0.07;
+const RUB_GAIN = 0.05 * SLIDER_LEVEL;
+
+/** 0..1 for a speed in px/ms; the root keeps slow, careful drags audible. */
+const effort = (speed: number) => Math.sqrt(Math.min(1, Math.max(0, speed) / RUB_FULL_SPEED));
+
+/** A slider's handle moving at `speed` px/ms. */
+export const rubVoice = (speed: number): Rub => ({
+  freq: 1100 + 1300 * effort(speed),
+  gain: RUB_GAIN * effort(speed),
+});
+
+/** At an end, give or take: a pointer position can round to just short of 0 or 1. */
+const atEnd = (v: number) => v < 0.001 || v > 0.999;
+
+/** Whether moving a slider from `from` to `to` (0..1) brings it up against an end. */
+export const reachesEnd = (from: number, to: number) => atEnd(to) && !atEnd(from);
+
+/** A slider's handle knocking against the end of its slot, harder the faster it arrives. */
+export function endStopVoice(speed: number, random: Random = Math.random): Voice {
+  const force = (0.35 + 0.65 * effort(speed)) * SLIDER_LEVEL;
+  const click = vary({ freq: 1250, q: 1.6, gain: 0.16 * force, decay: 0.012 }, random);
+  return { ...click, thud: { from: 170, to: 80, sweep: 0.03, gain: 0.13 * force, decay: 0.036 } };
+}
 
 /**
  * A toggle switch flipping: the showcase's MOD slide switch (ko-mod-switch), which snaps at

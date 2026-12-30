@@ -1,7 +1,15 @@
-// One modal dialog at a time: a name prompt or a confirmation. Callers await the answer;
+// One modal dialog at a time: a text prompt or a confirmation. Callers await the answer;
 // App renders <AppDialog>.
 
 import { readonly, shallowRef } from "vue";
+
+/** A prompt's second way to answer, as a button. It leaves the dialog open: `run` closes it. */
+export interface DialogExtra {
+  label: string;
+  /** An icon before the label (a name from Icon.vue, whose type a .ts file can't import). */
+  icon?: "upload";
+  run(): void;
+}
 
 export interface DialogState {
   title: string;
@@ -9,6 +17,11 @@ export interface DialogState {
   /** Present for a prompt: the field's initial value. */
   value?: string;
   placeholder?: string;
+  /** A prompt for a longer text, over several lines. */
+  multiline?: boolean;
+  /** What's wrong with the text, or undefined when it can be submitted. */
+  check?(text: string): string | undefined;
+  extra?: DialogExtra;
   confirm: string;
   resolve(answer: string | boolean | undefined): void;
 }
@@ -28,11 +41,15 @@ function open(d: Omit<DialogState, "resolve">) {
   });
 }
 
-/** Ask for a name; resolves to the trimmed text, or undefined when cancelled or empty. */
+/** Ask for a name or other text; resolves to the trimmed text, or undefined when cancelled or empty. */
 export async function promptText(d: {
   title: string;
+  text?: string;
   value?: string;
   placeholder?: string;
+  multiline?: boolean;
+  check?(text: string): string | undefined;
+  extra?: DialogExtra;
   confirm?: string;
 }): Promise<string | undefined> {
   const a = await open({ ...d, value: d.value ?? "", confirm: d.confirm ?? "OK" });

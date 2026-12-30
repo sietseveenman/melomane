@@ -6,6 +6,7 @@ import { useRoute, useRouter } from "vue-router";
 import AppDialog from "@/components/AppDialog.vue";
 import AppHeader from "@/components/AppHeader.vue";
 import PlayerBar from "@/components/PlayerBar.vue";
+import ScrollThumb from "@/components/ScrollThumb.vue";
 import TrackMenu from "@/components/TrackMenu.vue";
 import { closeDialog, useDialog } from "@/stores/dialog";
 import { usePlayer } from "@/stores/player";
@@ -115,6 +116,7 @@ installKeyboardShortcuts({
 
   <div class="device" :class="{ 'has-player': current && route.name !== 'now' }">
     <main ref="scroller" class="scroll">
+      <ScrollThumb />
       <AppHeader v-if="isLoggedIn && route.name !== 'login'" />
       <RouterView />
     </main>

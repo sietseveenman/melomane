@@ -25,17 +25,22 @@ const playlists = useApi<Playlist[]>(
 
 <template>
   <div class="page">
-    <div class="home-actions">
-      <button class="pill" @click="shuffleLibrary">
+    <div class="strip">
+      <span class="micro ink">Whole library</span>
+      <button class="pill sm" @click="shuffleLibrary">
         <Icon name="shuffle" :size="14" /> Play all (shuffled)
       </button>
     </div>
 
-    <p v-if="newest.error.value" class="micro hot">{{ newest.error.value }}</p>
+    <p v-if="newest.error.value" class="strip">
+      <span class="micro hot">{{ newest.error.value }}</span>
+    </p>
 
-    <section v-if="playlists.data.value">
-      <div class="section-head">
-        <span class="micro ink">Your playlists</span>
+    <section v-if="playlists.data.value" class="module">
+      <div class="plate-head">
+        <span class="micro ink">
+          {{ playlists.data.value.length ? "Your playlists" : "No playlists yet" }}
+        </span>
         <span class="head-tools">
           <button class="pill sm" @click="newPlaylist"><Icon name="plus" :size="13" /> New</button>
           <RouterLink
@@ -47,8 +52,7 @@ const playlists = useApi<Playlist[]>(
           </RouterLink>
         </span>
       </div>
-      <p v-if="!playlists.data.value.length" class="micro">No playlists yet.</p>
-      <div v-else class="grid-albums">
+      <div v-if="playlists.data.value.length" class="grid-albums">
         <Tile
           v-for="p in playlists.data.value"
           :key="p.id"
@@ -60,8 +64,8 @@ const playlists = useApi<Playlist[]>(
       </div>
     </section>
 
-    <section v-if="newest.data.value">
-      <div class="section-head">
+    <section v-if="newest.data.value" class="module">
+      <div class="plate-head">
         <span class="micro ink">Recently added</span>
         <RouterLink class="micro" :to="{ name: 'library', query: { sort: 'newest' } }">
           All
@@ -83,9 +87,6 @@ const playlists = useApi<Playlist[]>(
 </template>
 
 <style scoped>
-.home-actions {
-  display: flex;
-}
 .head-tools {
   display: flex;
   align-items: center;

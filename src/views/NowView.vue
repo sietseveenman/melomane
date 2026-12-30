@@ -94,15 +94,17 @@ function removeItem(key: number) {
       <div class="col">
         <div class="module deck">
           <Scope>
-            <!-- The equaliser, at the display's top right; the LED says whether it's on. -->
-            <template #head>
+            <!-- The equaliser, at the display's bottom right, and whether it's on. -->
+            <template #cell>
               <RouterLink
                 to="/equaliser"
-                class="crt-tab eq-tab"
+                class="crt-cell eq-cell"
                 :aria-label="`Equaliser (${equaliser.on ? 'on' : 'off'})`"
               >
-                <span class="led" :class="{ on: equaliser.on }"></span>
-                EQ
+                <span class="micro xs">EQ</span>
+                <b :class="{ ph: equaliser.on }">
+                  {{ equaliser.on ? "On" : "Off" }}
+                </b>
               </RouterLink>
             </template>
             <component
@@ -129,7 +131,7 @@ function removeItem(key: number) {
               </span>
             </component>
           </Scope>
-          <div class="well seek">
+          <div class="seek">
             <Slider
               label="Position"
               :value="progress"
@@ -143,7 +145,7 @@ function removeItem(key: number) {
             <button class="pill sm hero" @click="takeOver()">Take over</button>
           </div>
           <div ref="controls" class="controls">
-            <div class="transport" data-sfx="transport">
+            <div class="transport keybed" data-sfx="transport">
               <button
                 class="tile"
                 :class="{ 'is-pressed': pressed === 'previous' }"
@@ -179,31 +181,33 @@ function removeItem(key: number) {
             <div class="modes" data-sfx="off">
               <button
                 class="mode"
-                :class="{ on: queue.shuffle }"
                 :style="{ '--pos': queue.shuffle ? 0 : 1 }"
                 :aria-pressed="queue.shuffle"
                 aria-label="Shuffle"
                 @click="flipShuffle"
               >
                 <Icon name="shuffle" :size="18" class="m-icon" />
-                <span class="vswitch" aria-hidden="true">
+                <span class="vswitch slot" :class="{ 'is-on': queue.shuffle }" aria-hidden="true">
                   <span class="stop"></span>
-                  <span class="stop"></span>
+                  <span class="stop off"></span>
                 </span>
                 <span class="micro">{{ queue.shuffle ? "Shuf" : "Off" }}</span>
               </button>
               <button
                 class="mode"
-                :class="{ on: queue.repeat !== 'off' }"
                 :style="{ '--pos': repeatPos[queue.repeat] }"
                 :aria-label="`Repeat: ${repeatLabel[queue.repeat].toLowerCase()}`"
                 @click="cycleRepeat"
               >
                 <Icon :name="repeatIcon[queue.repeat]" :size="18" class="m-icon" />
-                <span class="vswitch" aria-hidden="true">
+                <span
+                  class="vswitch slot"
+                  :class="{ 'is-on': queue.repeat !== 'off' }"
+                  aria-hidden="true"
+                >
                   <span class="stop"></span>
                   <span class="stop"></span>
-                  <span class="stop"></span>
+                  <span class="stop off"></span>
                 </span>
                 <span class="micro">{{ repeatLabel[queue.repeat] }}</span>
               </button>
@@ -227,7 +231,7 @@ function removeItem(key: number) {
 
       <div class="col col-q">
         <div class="module">
-          <div class="q-head">
+          <div class="q-head plate-head">
             <span class="q-actions">
               <span class="micro ink">Up next</span>
               <button v-if="upNext.length" class="pill second sm" @click="player.clearUpcoming()">
@@ -261,7 +265,7 @@ function removeItem(key: number) {
                   :class="{ 'is-on': queue.repeat !== 'off' }"
                   :style="{ '--pos': repeatStop[queue.repeat] }"
                 >
-                  <i></i><i></i><i></i>
+                  <i class="stop off"></i><i class="stop"></i><i class="stop"></i>
                 </span>
               </button>
             </span>
@@ -334,7 +338,7 @@ function removeItem(key: number) {
       </div>
     </div>
     <div v-else class="module empty">
-      <span class="micro ink">Nothing playing</span>
+      <div class="plate-head"><span class="micro ink">Nothing playing</span></div>
       <p class="micro">Pick an album or playlist to start.</p>
       <RouterLink to="/library" class="pill sm">Library</RouterLink>
     </div>
@@ -368,17 +372,16 @@ function removeItem(key: number) {
   gap: 18px;
   min-width: 0;
 }
-/* The playing track, as a row at the top of the CRT screen (Home's log rows). */
-.eq-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+/* The way to the equaliser: a readout cell that lights up like the CRT's tabs. */
+.eq-cell {
+  color: inherit;
   text-decoration: none;
 }
-.eq-tab .led {
-  width: 6px;
-  height: 6px;
+.eq-cell:hover,
+.eq-cell:focus-visible {
+  border-color: var(--phosphor);
 }
+/* The playing track, as a row at the top of the CRT screen (Home's log rows). */
 .now-row {
   grid-template-columns: 22px 56px minmax(0, 1fr) auto;
   padding: 10px 14px;
@@ -417,18 +420,11 @@ div.now-row {
   max-width: 55%;
   text-decoration: none;
 }
-.deck {
-  gap: 14px;
-}
-/* The display sits close to the module's edges: 6px in on the top and sides, its
-   corners following the module's (20px less the inset). */
-.deck > .scope {
-  margin: -12px -12px 0;
-  border-radius: calc(20px * var(--r) - 6px);
-}
 .seek {
   margin-block: 6px;
-  padding: 12px 14px;
+}
+.seek .slider {
+  --h: 38px;
 }
 .elsewhere {
   display: flex;
@@ -448,23 +444,13 @@ div.now-row {
 }
 .transport {
   flex: 1 1 200px;
-  display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
 }
 .transport .tile {
-  padding: 10px 4px;
-}
-.transport .tile:disabled {
-  opacity: 0.45;
-}
-.transport .disc {
-  width: 40px;
-  height: 40px;
-}
-.transport .hero .disc {
-  width: 48px;
-  height: 48px;
+  --skirt: 10px;
+  --dish: 18px;
+  --half: 44px;
+  padding: 16px 8px;
 }
 /* Shuffle and repeat (desktop): each an icon over a vertical switch, label below. */
 .modes {
@@ -490,7 +476,7 @@ div.now-row {
   cursor: pointer;
 }
 .mode:focus-visible {
-  outline: 2px solid var(--hero);
+  outline: 2px solid var(--hero-mark);
   outline-offset: 2px;
 }
 .m-icon {
@@ -499,56 +485,16 @@ div.now-row {
 }
 .vswitch {
   --stop: 16px;
-  position: relative;
   display: flex;
   flex-direction: column;
   width: 24px;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--groove);
-  box-shadow: var(--inset-md);
-  border: 1px solid var(--switch-edge);
-  transition: background 0.2s ease;
-}
-.mode.on .vswitch {
-  background: linear-gradient(180deg, var(--hero), var(--hero-dark));
-  box-shadow:
-    inset 2px 2px 5px rgba(0, 0, 0, 0.4),
-    0 1px 0 rgba(255, 255, 255, 0.6);
+  padding: 1px;
 }
 /* The thumb slides to stop --pos, counted from the top (set inline). */
 .vswitch::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
   width: var(--stop);
   height: var(--stop);
-  border-radius: 50%;
-  background: linear-gradient(145deg, #f6f4ef, #dfddd4);
-  box-shadow: 2px 2px 5px rgba(45, 43, 38, 0.35);
-  pointer-events: none;
   transform: translateY(calc(var(--stop) * var(--pos, 0)));
-  transition: transform 0.2s var(--switch-ease);
-}
-.stop {
-  position: relative;
-  width: var(--stop);
-  height: var(--stop);
-}
-/* A small detent dot marks each free stop. */
-.stop::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: rgba(45, 43, 38, 0.25);
-}
-.mode.on .stop::before {
-  background: rgba(255, 255, 255, 0.45);
 }
 .volume {
   flex: 0 0 auto;
@@ -560,6 +506,7 @@ div.now-row {
   color: var(--muted);
 }
 .volume .level {
+  position: relative; /* above the knob's shadow */
   display: flex;
   align-items: center;
   gap: 5px;
@@ -596,15 +543,31 @@ div.now-row {
   flex: none;
 }
 .keep .switch:focus-visible {
-  outline: 2px solid var(--hero);
+  outline: 2px solid var(--hero-mark);
   outline-offset: 2px;
 }
-.q-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+/* Phones: the switches join this row, so it closes up; the smallest have no room for screws. */
+@container dev (max-width: 480px) {
+  .q-head,
+  .q-head .q-actions {
+    gap: 6px;
+  }
+}
+@container dev (max-width: 380px) {
+  .q-head::before,
+  .q-head::after {
+    display: none;
+  }
+  .q-head .micro {
+    white-space: normal;
+  }
+  .q-head,
+  .q-head .q-actions {
+    gap: 4px;
+  }
 }
 .q-actions {
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -627,34 +590,18 @@ div.now-row {
   --stop: 16px;
   display: flex;
   width: auto;
-  /* Lines the stops up with the kit's puck, 2px in from the edge. */
-  padding: 2px;
+  padding: 1px; /* lines the stops up with the disc */
 }
 .q-mode .switch.tri::after,
 .q-mode .switch.tri.is-on::after {
   transform: translateX(calc(var(--stop) * var(--pos, 0)));
 }
-.tri i {
-  position: relative;
-  width: var(--stop);
-  height: var(--stop);
-}
-/* A small detent dot marks each free stop. */
-.tri i::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: rgba(45, 43, 38, 0.25);
-}
-.tri.is-on i::before {
-  background: rgba(255, 255, 255, 0.45);
+/* Its light is the off stop's. */
+.tri::before {
+  display: none;
 }
 .q-mode:focus-visible {
-  outline: 2px solid var(--hero);
+  outline: 2px solid var(--hero-mark);
   outline-offset: 4px;
   border-radius: 999px;
 }

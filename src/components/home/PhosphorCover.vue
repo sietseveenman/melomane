@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A cover as the CRT shows it: phosphor (hero accent) duotone; true colour while its .crt-row is
+// A cover as the CRT shows it: phosphor duotone; true colour while its .crt-row is
 // hovered or focused.
 import Cover from "@/components/Cover.vue";
 

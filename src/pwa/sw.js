@@ -5,7 +5,7 @@
 //   VERSION   build number (ms), names this build's cache
 //   PRECACHE  every file of the build, relative to this script
 // API calls and audio (/rest/) are not touched (downloads live in OPFS), except cover
-// art: cached on first view so offline pages keep their covers.
+// art: cached on first view so offline pages keep their covers. Wood backgrounds likewise.
 
 /** @type {ServiceWorkerGlobalScope} */
 const sw = /** @type {any} */ (self);
@@ -14,6 +14,7 @@ const sw = /** @type {any} */ (self);
 
 const PREFIX = "melomane-shell-";
 const COVERS = "melomane-covers";
+const WOODS = "melomane-woods";
 const CACHE = PREFIX + version;
 /** Page loads wait this long for the network before using the cached shell. */
 const NAVIGATION_TIMEOUT_MS = 3000;
@@ -56,6 +57,10 @@ sw.addEventListener("fetch", (event) => {
     event.respondWith(pageLoad(request));
     return;
   }
+  if (/\/assets\/wood-[^/]+\.webp$/.test(url.pathname)) {
+    event.respondWith(wood(request));
+    return;
+  }
   // Build files are hashed, so a cached copy is always right.
   event.respondWith(caches.match(request).then((hit) => hit ?? fetch(request)));
 });
@@ -80,6 +85,20 @@ async function coverArt(request, url) {
   ) {
     void cache.put(key, response.clone());
   }
+  return response;
+}
+
+/**
+ * A wood background's scan: not precached (big, and only the chosen one is needed), but
+ * kept once used, so it's there offline.
+ * @param {Request} request
+ */
+async function wood(request) {
+  const cache = await caches.open(WOODS);
+  const hit = await cache.match(request);
+  if (hit) return hit;
+  const response = await fetch(request);
+  if (response.ok) void cache.put(request, response.clone());
   return response;
 }
 

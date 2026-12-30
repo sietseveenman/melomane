@@ -31,7 +31,10 @@ function serviceWorker(): Plugin {
     apply: "build",
     generateBundle(_, bundle) {
       const files = new Set(["index.html", ...Object.keys(bundle), ...readdirSync("public")]);
-      const precache = [...files].filter((f) => !f.endsWith(".map")).sort();
+      // The wood scans are big, and at most one is in use: sw.js caches them when used.
+      const precache = [...files]
+        .filter((f) => !f.endsWith(".map") && !f.includes("assets/wood-"))
+        .sort();
       const source = readFileSync(
         fileURLToPath(new URL("./src/pwa/sw.js", import.meta.url)),
         "utf8",

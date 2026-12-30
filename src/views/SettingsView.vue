@@ -1,12 +1,11 @@
 <script setup lang="ts">
-// Settings: device settings (playback, quality, a link to the equaliser), theme; at the bottom the
-// account (who's logged in, log out), downloads (the songs are on /downloads) and server info.
-import { computed, ref } from "vue";
+// Settings: device settings (playback, quality, a link to the equaliser), theme (ThemeSettings);
+// at the bottom the account (who's logged in, log out), downloads (the songs are on /downloads)
+// and server info.
+import { computed } from "vue";
 import { useRouter } from "vue-router";
 import Icon from "@/components/Icon.vue";
-import Knob from "@/components/Knob.vue";
-import Scope from "@/components/now/Scope.vue";
-import Slider from "@/components/Slider.vue";
+import ThemeSettings from "@/components/settings/ThemeSettings.vue";
 import StopSwitch from "@/components/StopSwitch.vue";
 import { feedback } from "@/feedback";
 import { SOUND_LEVEL_NAMES } from "@/feedback/levels";
@@ -23,19 +22,7 @@ import { REPLAY_GAIN_MODES } from "@/audio/replaygain";
 import { HAPTIC_LEVELS, hapticsSupported } from "@/feedback/haptics";
 import { SHORTCUTS } from "@/keyboard/keymap";
 import { useSettings } from "@/stores/settings";
-import { resetTheme, setTheme, useTheme } from "@/stores/theme";
 import { release } from "@/release";
-import { toast } from "@/stores/toast";
-import {
-  ACCENTS,
-  fromKnob,
-  GRAIN_BLENDS,
-  KNOBS,
-  SWATCHES,
-  TONES,
-  toKnob,
-  type NumberKey,
-} from "@/theme/theme";
 
 const { session, client, logout } = useSession();
 const {
@@ -125,44 +112,6 @@ const eqSummary = computed(() => {
   return `${eqPreset(equaliser.value.gains) ?? "Custom"} · on`;
 });
 
-// ---- theme ----
-const theme = useTheme();
-const tones = Object.keys(TONES) as (keyof typeof TONES)[];
-const accents = Object.keys(ACCENTS) as (keyof typeof ACCENTS)[];
-const pots = Object.keys(KNOBS) as (keyof typeof KNOBS)[];
-/** The preview module's pot: turnable, but it sets nothing. */
-const potPreview = ref(0.62);
-/** The preview module's other controls: they move, but set nothing either. */
-const PREVIEW_SEG = ["Bars", "Wave", "Meter"];
-const previewSeg = ref("Bars");
-const previewSlider = ref(0.4);
-const previewSwitch = ref(true);
-const previewAlt = ref(true);
-const PREVIEW_STOPS = ["off", "low", "high"].map((v) => ({
-  value: v,
-  label: v,
-}));
-const previewStop = ref("low");
-/** v-model for a theme knob: 0..1 in, the key's range out. */
-const knob = (key: NumberKey) =>
-  computed({
-    get: () => toKnob(key, theme.value[key]),
-    set: (k: number) => setTheme({ [key]: fromKnob(key, k) }),
-  });
-const knobs = {
-  relief: knob("relief"),
-  radius: knob("radius"),
-  grain: knob("grain"),
-  grainSize: knob("grainSize"),
-};
-const times = (v: number) => `×${v.toFixed(2)}`;
-const percent = (v: number) => `${Math.round(v * 100)}%`;
-const texture = (v: number) => (v < 0.6 ? "Coarse" : v < 1.1 ? "Medium" : "Fine");
-function factory() {
-  resetTheme();
-  toast("THEME // FACTORY");
-}
-
 const server = useApi(
   () => "server",
   async (c, signal) => {
@@ -182,15 +131,10 @@ async function signOut() {
 
 <template>
   <div class="page">
-    <div>
-      <div class="micro">This device</div>
-      <h1 class="title-xl">Settings</h1>
-    </div>
-
     <!-- Playback and keyboard side by side on wide screens. -->
     <div class="pair">
       <div class="module">
-        <span class="micro ink">Playback</span>
+        <div class="plate-head"><span class="micro ink">Playback</span></div>
         <label class="check">
           <span>
             <b>Turntable</b>
@@ -271,7 +215,6 @@ async function signOut() {
             <span class="micro xs">{{ eqSummary }} · balance and mono</span>
           </span>
           <RouterLink to="/equaliser" class="pill sm eq-open">
-            <span class="led" :class="{ on: equaliser.on }"></span>
             <Icon name="eq" :size="14" />
             Open
           </RouterLink>
@@ -279,7 +222,7 @@ async function signOut() {
       </div>
 
       <div class="module keyboard">
-        <span class="micro ink">Keyboard</span>
+        <div class="plate-head"><span class="micro ink">Keyboard</span></div>
         <label class="check">
           <span>
             <b>Keyboard shortcuts</b>
@@ -305,245 +248,11 @@ async function signOut() {
       </div>
     </div>
 
-    <section class="theme" aria-labelledby="theme-title">
-      <div class="theme-head">
-        <div class="">
-          <div id="theme-title" class="micro ink">Theme</div>
-          <div class="micro xs">These setting are stored on this device</div>
-        </div>
-        <button class="pill sm" @click="factory">Reset Theme</button>
-      </div>
-      <div class="theme-grid">
-        <div class="module">
-          <div class="mod-head">
-            <span class="micro">01 // Chassis</span
-            ><span class="micro">Tone · relief · corners</span>
-          </div>
-          <div class="swatches" role="radiogroup" aria-label="Chassis tone">
-            <button
-              v-for="t in tones"
-              :key="t"
-              role="radio"
-              class="tile swatch"
-              :class="{ 'is-on': theme.tone === t }"
-              :aria-checked="theme.tone === t"
-              @click="setTheme({ tone: t })"
-            >
-              <span class="chip" :style="{ background: SWATCHES.tone[t] }"></span>
-              <span class="micro">{{ t }}</span>
-            </button>
-          </div>
-          <div class="knob-row">
-            <div class="well knob-unit">
-              <span class="micro">Relief</span>
-              <Knob v-model="knobs.relief.value" label="Relief" />
-              <span class="val">{{ times(theme.relief) }}</span>
-            </div>
-            <div class="well knob-unit">
-              <span class="micro">Corners</span>
-              <Knob v-model="knobs.radius.value" label="Corners" />
-              <span class="val">{{ times(theme.radius) }}</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="module">
-          <div class="mod-head">
-            <span class="micro">02 // Hero accent</span
-            ><span class="micro">Keys · sliders · LEDs</span>
-          </div>
-          <div class="swatches four" role="radiogroup" aria-label="Hero accent">
-            <button
-              v-for="a in accents"
-              :key="a"
-              role="radio"
-              class="tile swatch"
-              :class="{ 'is-on': theme.accent === a }"
-              :aria-checked="theme.accent === a"
-              @click="setTheme({ accent: a })"
-            >
-              <span class="chip" :style="{ background: SWATCHES.accent[a] }"></span>
-              <span class="micro">{{ a }}</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="module">
-          <div class="mod-head">
-            <span class="micro">03 // Second accent</span
-            ><span class="micro">Favorites · fills · covers</span>
-          </div>
-          <div class="swatches four" role="radiogroup" aria-label="Second accent">
-            <button
-              v-for="a in accents"
-              :key="a"
-              role="radio"
-              class="tile swatch"
-              :class="{ 'is-on': theme.second === a }"
-              :aria-checked="theme.second === a"
-              @click="setTheme({ second: a })"
-            >
-              <span class="chip" :style="{ background: SWATCHES.accent[a] }"></span>
-              <span class="micro">{{ a }}</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="module">
-          <div class="mod-head">
-            <span class="micro">04 // Film grain</span><span class="micro">Whole app</span>
-          </div>
-          <div class="knob-row">
-            <div class="well knob-unit">
-              <span class="micro">Amount</span>
-              <Knob v-model="knobs.grain.value" label="Grain amount" />
-              <span class="val">{{ percent(theme.grain) }}</span>
-            </div>
-            <div class="well knob-unit">
-              <span class="micro">Texture</span>
-              <Knob v-model="knobs.grainSize.value" label="Grain texture" />
-              <span class="val"
-                >{{ texture(theme.grainSize) }} {{ theme.grainSize.toFixed(2) }}</span
-              >
-            </div>
-          </div>
-          <div>
-            <div class="micro blend-label">Blend</div>
-            <div
-              class="seg blend"
-              role="radiogroup"
-              aria-label="Grain blend"
-              :style="{ '--i': GRAIN_BLENDS.indexOf(theme.grainBlend) }"
-            >
-              <i class="puck"></i>
-              <button
-                v-for="b in GRAIN_BLENDS"
-                :key="b"
-                role="radio"
-                :aria-checked="theme.grainBlend === b"
-                :class="{ 'is-on': theme.grainBlend === b }"
-                @click="setTheme({ grainBlend: b })"
-              >
-                {{ b === "soft-light" ? "soft" : b }}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div class="module">
-          <div class="mod-head">
-            <span class="micro">05 // Knobs</span><span class="micro">Pot · cap · pointer</span>
-          </div>
-          <div class="swatches four" role="radiogroup" aria-label="Knob colour">
-            <button
-              v-for="k in pots"
-              :key="k"
-              role="radio"
-              class="tile swatch"
-              :class="{ 'is-on': theme.knob === k }"
-              :aria-checked="theme.knob === k"
-              @click="setTheme({ knob: k })"
-            >
-              <span class="chip" :style="{ background: SWATCHES.knob[k] }"></span>
-              <span class="micro">{{ k }}</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="module">
-          <div class="mod-head">
-            <span class="micro">06 // Preview</span
-            ><span class="micro">Display · keys · fills</span>
-          </div>
-          <Scope demo minimal class="preview-scope" />
-          <div class="preview-keys">
-            <button class="tile">
-              <span class="disc"><Icon name="prev" :size="17" /></span
-              ><span class="micro">Prev</span>
-            </button>
-            <button class="tile hero">
-              <span class="disc"><Icon name="play" :size="20" /></span
-              ><span class="micro">Play</span>
-            </button>
-            <button class="tile">
-              <span class="disc"><Icon name="next" :size="17" /></span
-              ><span class="micro">Next</span>
-            </button>
-            <div class="preview-knob">
-              <Knob v-model="potPreview" label="Knob preview" />
-            </div>
-          </div>
-          <div class="chips">
-            <button class="pill sm" @click="toast('TOAST // PREVIEW')">Toast</button>
-            <button class="pill sm hero">Hero</button>
-            <button class="pill sm second">Second</button>
-            <button class="pill sm is-on">Pressed</button>
-            <button class="pill sm mono">Mono</button>
-            <button class="pill sm" disabled>Disabled</button>
-          </div>
-          <div
-            class="seg preview-seg"
-            role="radiogroup"
-            aria-label="Segmented preview"
-            :style="{ '--i': PREVIEW_SEG.indexOf(previewSeg) }"
-          >
-            <i class="puck"></i>
-            <button
-              v-for="o in PREVIEW_SEG"
-              :key="o"
-              role="radio"
-              :aria-checked="previewSeg === o"
-              :class="{ 'is-on': previewSeg === o }"
-              @click="previewSeg = o"
-            >
-              {{ o }}
-            </button>
-          </div>
-          <div class="well preview-slider">
-            <Slider
-              label="Slider preview"
-              :value="previewSlider"
-              @input="previewSlider = $event"
-              @change="previewSlider = $event"
-            />
-          </div>
-          <div class="well preview" aria-hidden="true">
-            <span class="led" :class="{ on: previewSwitch }"></span>
-            <div class="preview-toggles">
-              <input
-                v-model="previewSwitch"
-                type="checkbox"
-                role="switch"
-                class="switch"
-                :class="{ 'is-on': previewSwitch }"
-                aria-label="Switch preview"
-                @change="feedback.toggle(previewSwitch)"
-              />
-              <input
-                v-model="previewAlt"
-                type="checkbox"
-                role="switch"
-                class="switch alt"
-                :class="{ 'is-on': previewAlt }"
-                aria-label="Second accent switch preview"
-                @change="feedback.toggle(previewAlt)"
-              />
-              <StopSwitch
-                v-model="previewStop"
-                label="Multistep switch preview"
-                bare
-                :options="PREVIEW_STOPS"
-                :on="previewStop !== 'off'"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+    <ThemeSettings />
 
     <section class="module account" aria-labelledby="account-title">
       <div v-if="session" class="sub">
-        <span id="account-title" class="micro ink">Account</span>
+        <div class="plate-head"><span id="account-title" class="micro ink">Account</span></div>
         <dl class="facts">
           <dt class="micro">User</dt>
           <dd>{{ session.credentials.username }}</dd>
@@ -733,7 +442,7 @@ async function signOut() {
   margin: 0;
 }
 .check .switch:focus-visible {
-  outline: 2px solid var(--hero);
+  outline: 2px solid var(--hero-mark);
   outline-offset: 2px;
 }
 /* Playback and keyboard: stacked, then two columns of a module's width each. */
@@ -783,139 +492,11 @@ kbd {
   text-align: center;
   color: var(--charcoal);
 }
-/* The button that opens the equaliser page; its LED shows whether the EQ is on. */
+/* The button that opens the equaliser page. */
 .choice .eq-open {
   flex: none;
   align-self: center;
   gap: 6px;
   text-decoration: none;
-}
-/* ---- theme ---- */
-.theme {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.theme-head,
-.mod-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 1em;
-}
-.theme-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
-}
-.theme-grid .module {
-  max-width: none;
-}
-@container dev (min-width: 640px) {
-  .theme-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@container dev (min-width: 1150px) {
-  .theme-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.swatches {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
-}
-.swatches.four {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.swatch {
-  padding: 8px 4px;
-  gap: 6px;
-}
-.swatch .chip {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  box-shadow:
-    inset 0 -3px 6px rgba(0, 0, 0, 0.12),
-    0 2px 4px rgba(0, 0, 0, 0.15);
-}
-.swatch .micro {
-  font-size: 9px;
-}
-.knob-unit.center {
-  justify-content: center;
-}
-.preview {
-  padding: 14px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.preview .led {
-  margin-inline: 5px;
-}
-/* Preview controls: they work, but change nothing. */
-.preview-keys {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-block: 6px;
-}
-.preview-keys .tile {
-  padding: 10px 4px;
-  gap: 6px;
-}
-.preview-knob {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.preview-toggles {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.preview-toggles .switch {
-  appearance: none;
-  margin: 0;
-  cursor: pointer;
-}
-.preview-toggles .switch:focus-visible {
-  outline: 2px solid var(--hero);
-  outline-offset: 2px;
-}
-.preview-seg .puck {
-  left: calc(4px + var(--i) * (100% - 8px) / 3);
-  width: calc((100% - 8px) / 3);
-}
-.preview-slider {
-  padding: 14px 18px;
-}
-/* The display, just the screen: shorter than on the equaliser page. */
-.preview-scope :deep(.screen) {
-  height: 140px;
-}
-/* The fill gradient: second accent into hero. */
-.preview .fill-preview {
-  flex: 1;
-  min-width: 60px;
-  height: 8px;
-}
-.blend-label {
-  margin-bottom: 8px;
-}
-.blend > button {
-  padding: 8px 6px;
-}
-.blend .puck {
-  left: calc(4px + var(--i) * (100% - 8px) / 4);
-  width: calc((100% - 8px) / 4);
 }
 </style>

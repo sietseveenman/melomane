@@ -15,30 +15,33 @@ const { data, error, loading } = useApi<ArtistWithAlbums>(
 
 <template>
   <div class="page">
-    <p v-if="error" class="micro hot">{{ error }}</p>
-    <p v-else-if="loading && !data" class="micro">Loading…</p>
+    <p v-if="error" class="strip">
+      <span class="micro hot">{{ error }}</span>
+    </p>
+    <p v-else-if="loading && !data" class="strip"><span class="micro">Loading…</span></p>
 
     <template v-if="data">
-      <div class="head">
-        <Cover :id="data.coverArt" :size="300" class="avatar-cover" />
-        <div>
-          <div class="micro">Artist</div>
-          <h1 class="title-xl">{{ data.name }}</h1>
-          <div class="micro">
+      <div class="module">
+        <div class="plate-head">
+          <span class="micro hot">Artist</span>
+          <span class="micro">
             {{ data.album?.length ?? 0 }} album{{ data.album?.length === 1 ? "" : "s" }}
-          </div>
+          </span>
         </div>
-      </div>
-
-      <div class="grid-albums">
-        <Tile
-          v-for="a in [...(data.album ?? [])].sort((x, y) => (y.year ?? 0) - (x.year ?? 0))"
-          :key="a.id"
-          :to="`/album/${a.id}`"
-          :cover="a.coverArt"
-          :title="a.name"
-          :sub="a.year ? String(a.year) : undefined"
-        />
+        <div class="head">
+          <Cover :id="data.coverArt" :size="300" class="avatar-cover" />
+          <h1 class="title-xl">{{ data.name }}</h1>
+        </div>
+        <div class="grid-albums">
+          <Tile
+            v-for="a in [...(data.album ?? [])].sort((x, y) => (y.year ?? 0) - (x.year ?? 0))"
+            :key="a.id"
+            :to="`/album/${a.id}`"
+            :cover="a.coverArt"
+            :title="a.name"
+            :sub="a.year ? String(a.year) : undefined"
+          />
+        </div>
       </div>
     </template>
   </div>
@@ -49,6 +52,10 @@ const { data, error, loading } = useApi<ArtistWithAlbums>(
   display: flex;
   align-items: center;
   gap: 18px;
+}
+.head h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .avatar-cover {
   width: 96px;

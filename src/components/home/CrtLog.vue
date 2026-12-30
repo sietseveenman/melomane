@@ -95,14 +95,13 @@ const cells = computed(() => {
         <div ref="scroller" class="crt-scroll" @scroll.passive="onScroll">
           <component
             :is="i.to ? RouterLink : 'button'"
-            v-for="(i, n) in items"
+            v-for="(i, _) in items"
             :key="i.key"
             :to="i.to"
             :type="i.to ? undefined : 'button'"
             class="crt-row"
             @click="!i.to && i.play()"
           >
-            <span class="crt-num ph">{{ pad2(n + 1) }}</span>
             <PhosphorCover :id="i.cover" :size="96" />
             <span class="txt">
               <span class="t ellipsis">{{ i.title }}</span>

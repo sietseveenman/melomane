@@ -24,7 +24,6 @@ import { useSync } from "@/stores/sync";
 import FavoriteSwitch from "./FavoriteSwitch.vue";
 import Icon from "./Icon.vue";
 import Knob from "./Knob.vue";
-import Platter from "./Platter.vue";
 import Slider from "./Slider.vue";
 
 const { player, state, current, progress, quality } = usePlayer();
@@ -63,40 +62,43 @@ const subtitle = computed(() =>
         <div class="grille"><i v-for="n in 12" :key="n" :class="{ hot: n === 4 }"></i></div>
         <div class="plate">
           <div class="micro xs">Model {{ release }}</div>
-          <div class="micro ink ellipsis">melomane · DAP-PWA</div>
+          <div class="micro ink ellipsis">Melomane // DAP-PWA</div>
         </div>
       </div>
-      <RouterLink to="/" class="tile" :class="{ 'is-on': route.name === 'home' }" aria-label="Home">
-        <span v-if="route.name === 'home'" class="led on"></span>
-        <Icon name="home" />
-      </RouterLink>
-      <RouterLink
-        to="/settings"
-        class="tile"
-        :class="{ 'is-on': route.name === 'settings' }"
-        aria-label="Settings"
-      >
-        <span v-if="route.name === 'settings'" class="led on"></span>
-        <Icon name="settings" />
-      </RouterLink>
-      <RouterLink
-        to="/library"
-        class="tile"
-        :class="{ 'is-on': route.name === 'library' }"
-        aria-label="Library"
-      >
-        <span v-if="route.name === 'library'" class="led on"></span>
-        <Icon name="search" />
-      </RouterLink>
-      <RouterLink
-        to="/favorites"
-        class="tile"
-        :class="{ 'is-on': route.name === 'favorites' }"
-        aria-label="Favorites"
-      >
-        <span v-if="route.name === 'favorites'" class="led on"></span>
-        <Icon name="heart" />
-      </RouterLink>
+      <div class="keybed row">
+        <RouterLink
+          to="/"
+          class="tile"
+          :class="{ 'is-on': route.name === 'home' }"
+          aria-label="Home"
+        >
+          <Icon name="home" />
+        </RouterLink>
+        <RouterLink
+          to="/settings"
+          class="tile"
+          :class="{ 'is-on': route.name === 'settings' }"
+          aria-label="Settings"
+        >
+          <Icon name="settings" />
+        </RouterLink>
+        <RouterLink
+          to="/library"
+          class="tile"
+          :class="{ 'is-on': route.name === 'library' }"
+          aria-label="Library"
+        >
+          <Icon name="search" />
+        </RouterLink>
+        <RouterLink
+          to="/favorites"
+          class="tile"
+          :class="{ 'is-on': route.name === 'favorites' }"
+          aria-label="Favorites"
+        >
+          <Icon name="heart" />
+        </RouterLink>
+      </div>
     </div>
     <div
       class="np"
@@ -107,7 +109,6 @@ const subtitle = computed(() =>
       @keydown.enter="open()"
     >
       <template v-if="shown">
-        <Platter :cover-art="shown.coverArt" mini />
         <div class="meta">
           <b class="ellipsis title">{{ shown.title }}</b>
           <span class="micro xs ellipsis">{{ subtitle }}</span>
@@ -117,32 +118,34 @@ const subtitle = computed(() =>
         <Icon name="forward" :size="16" class="go" aria-hidden="true" />
         <div class="keys" @click.stop>
           <FavoriteSwitch kind="song" :item="shown" small vertical />
-          <button
-            class="tile"
-            :class="{ 'is-pressed': pressed === 'previous' }"
-            aria-label="Previous"
-            :disabled="!hasPrevious(state.queue) && state.position < 1"
-            @click="player.previous()"
-          >
-            <Icon name="prev" :size="16" />
-          </button>
-          <button
-            class="tile hero"
-            :class="{ 'is-pressed': pressed === 'toggle' }"
-            :aria-label="state.playing ? 'Pause' : 'Play'"
-            @click="player.toggle()"
-          >
-            <Icon :name="state.playing ? 'pause' : 'play'" />
-          </button>
-          <button
-            class="tile"
-            :class="{ 'is-pressed': pressed === 'next' }"
-            aria-label="Next"
-            :disabled="!hasNext(state.queue)"
-            @click="player.next()"
-          >
-            <Icon name="next" :size="16" />
-          </button>
+          <div class="keybed row">
+            <button
+              class="tile"
+              :class="{ 'is-pressed': pressed === 'previous' }"
+              aria-label="Previous"
+              :disabled="!hasPrevious(state.queue) && state.position < 1"
+              @click="player.previous()"
+            >
+              <Icon name="prev" :size="16" />
+            </button>
+            <button
+              class="tile hero"
+              :class="{ 'is-pressed': pressed === 'toggle' }"
+              :aria-label="state.playing ? 'Pause' : 'Play'"
+              @click="player.toggle()"
+            >
+              <Icon :name="state.playing ? 'pause' : 'play'" />
+            </button>
+            <button
+              class="tile"
+              :class="{ 'is-pressed': pressed === 'next' }"
+              aria-label="Next"
+              :disabled="!hasNext(state.queue)"
+              @click="player.next()"
+            >
+              <Icon name="next" :size="16" />
+            </button>
+          </div>
         </div>
       </template>
     </div>
@@ -151,14 +154,13 @@ const subtitle = computed(() =>
   <Transition name="bar">
     <footer v-if="current && showNp" class="a-bar chassis">
       <div class="np" role="button" tabindex="0" @click="open()" @keydown.enter="open()">
-        <Platter :cover-art="current.coverArt" mini />
         <div class="meta">
           <b class="ellipsis title">{{ current.title }}</b>
           <span class="micro xs ellipsis">{{ subtitle }}</span>
         </div>
         <FavoriteSwitch kind="song" :item="current" small vertical />
       </div>
-      <div class="transport" data-sfx="transport">
+      <div class="transport keybed row" data-sfx="transport">
         <button
           class="tile"
           :class="{ 'is-on': state.queue.shuffle, 'is-pressed': pressed === 'shuffle' }"
@@ -233,7 +235,7 @@ const subtitle = computed(() =>
   min-width: 0;
   padding: 0 8px;
   /* Muted on dark tones (theme.ts sets --quality). */
-  color: var(--quality, var(--hero-dark));
+  color: var(--quality, var(--hero-text));
 }
 /* Both float over the bottom of the page (.page leaves room for them). */
 .a-dock,
@@ -246,7 +248,7 @@ const subtitle = computed(() =>
 
 /* Dock: fixed row height so "collapsed" can push it down by exactly one row + gap. */
 .a-dock {
-  --np-h: 48px;
+  --np-h: 54px;
   transition: transform 0.28s ease-in;
 }
 .a-dock .np {
@@ -308,23 +310,22 @@ const subtitle = computed(() =>
   font-size: 14px;
   font-weight: 700;
 }
-.tile:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
 .repeat {
   position: relative;
 }
 .one {
   position: absolute;
-  right: 6px;
-  bottom: 4px;
+  right: 9px;
+  bottom: 8px;
   font: 700 9px var(--font-mono);
-  color: var(--hero);
+  color: var(--key-on);
 }
 .queue {
-  width: 46px;
-  height: 46px;
+  --skirt: 6px;
+  --dish: 13px;
+  --half: 26px;
+  width: 52px;
+  height: 52px;
   padding: 0;
 }
 </style>

@@ -63,32 +63,20 @@ const label = computed(() => (on.value ? "Remove from Favorites" : "Add to Favor
 .fav::after {
   display: none;
 }
+/* The disc itself is the kit's (.switch .puck in tactile.css); its colors are the same in
+   every tone, so the heart's are too. */
 .puck {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
   display: grid;
   place-items: center;
-  /* The puck is light in every tone, so its heart stays dark (cream's --ink-2), not
-     the tone's --ink-2, which is light on smoke. */
   color: #63615a;
-  background: linear-gradient(145deg, #f6f4ef, #dfddd4);
-  box-shadow: 2px 2px 5px rgba(45, 43, 38, 0.35);
   transition:
     transform 0.2s var(--switch-ease),
+    background-color 0.2s ease,
     color 0.2s ease;
 }
 .switch.is-on .puck {
+  color: #2b2119;
   transform: translateX(28px);
-}
-.sm .puck {
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
 }
 .switch.sm.is-on .puck {
   transform: translateX(18px);
@@ -99,28 +87,37 @@ const label = computed(() => (on.value ? "Remove from Favorites" : "Add to Favor
   height: 56px;
 }
 /* As tall as the player bar's 48px keys. */
-.vertical.sm {
+.switch.vertical.sm {
   width: 24px;
   height: 48px;
 }
-.vertical .puck {
+.switch.vertical .puck {
   top: auto;
-  bottom: 3px;
+  bottom: 1px;
 }
-.vertical.sm .puck {
-  bottom: 2px;
+.switch.vertical.sm .puck {
   width: 18px;
   height: 18px;
 }
 .switch.vertical.is-on .puck {
   transform: translateY(-28px);
 }
-/* Inside the 1px border: 46px − 2×2px inset − 18px puck. */
+/* Inside the 2px slope: 44px − 2×1px inset − 18px puck. */
 .switch.vertical.sm.is-on .puck {
   transform: translateY(-24px);
 }
+/* Its light, where the puck rests. */
+.switch.vertical::before {
+  top: auto;
+  bottom: 8.5px;
+  left: calc(50% - 2.5px);
+}
+.switch.vertical.sm::before {
+  bottom: 8px;
+  left: calc(50% - 2px);
+}
 .fav:focus-visible {
-  outline: 2px solid var(--hero);
+  outline: 2px solid var(--hero-mark);
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {

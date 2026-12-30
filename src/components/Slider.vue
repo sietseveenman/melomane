@@ -6,7 +6,9 @@
 // scroll must not seek. The page may pan across the slider (touch-action in tactile.css),
 // which cancels the pointer; the drag starts only once the finger moves along the slider,
 // and a tap without movement still jumps to where it landed.
+// The handle rubs along its slot and knocks at the ends (src/feedback).
 import { computed, ref } from "vue";
+import { feedback } from "@/feedback";
 
 const {
   value,
@@ -17,6 +19,9 @@ const {
 const emit = defineEmits<{ change: [value: number]; input: [value: number] }>();
 
 const el = ref<HTMLElement>();
+/** What the handle's middle travels: the slider less the room for the handle at its ends. */
+const rail = ref<HTMLElement>();
+const thumb = ref<HTMLElement>();
 const dragging = ref<number>();
 /** A touch that landed but hasn't moved along the slider yet: where it started. */
 let pending: { x: number; y: number } | undefined;
@@ -24,17 +29,29 @@ let pending: { x: number; y: number } | undefined;
 const SLOP = 6;
 const shown = computed(() => dragging.value ?? value);
 
+/** Where the handle was grabbed, off its middle (as a value): it mustn't jump to the pointer. */
+let grab = 0;
+
+function pointerAt(e: PointerEvent) {
+  const r = rail.value!.getBoundingClientRect();
+  return vertical ? (r.bottom - e.clientY) / r.height : (e.clientX - r.left) / r.width;
+}
 function at(e: PointerEvent) {
-  const r = el.value!.getBoundingClientRect();
-  const v = vertical ? (r.bottom - e.clientY) / r.height : (e.clientX - r.left) / r.width;
-  return Math.min(1, Math.max(0, v));
+  return Math.min(1, Math.max(0, pointerAt(e) - grab));
+}
+function onHandle(e: PointerEvent) {
+  const r = thumb.value!.getBoundingClientRect();
+  return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
 }
 function drag(v: number) {
+  const { offsetWidth, offsetHeight } = rail.value!;
+  feedback.slide(shown.value, v, vertical ? offsetHeight : offsetWidth);
   dragging.value = v;
   emit("input", v);
 }
 function down(e: PointerEvent) {
   el.value!.setPointerCapture(e.pointerId);
+  grab = onHandle(e) ? pointerAt(e) - shown.value : 0;
   if (e.pointerType === "touch") pending = { x: e.clientX, y: e.clientY };
   else drag(at(e));
 }
@@ -87,7 +104,9 @@ function key(e: KeyboardEvent) {
     @pointercancel="cancel"
     @keydown="key"
   >
-    <div class="groove"><div class="fill"></div></div>
-    <div class="thumb"></div>
+    <div ref="rail" class="rail">
+      <div class="groove"><div class="fill"></div></div>
+      <div ref="thumb" class="thumb"></div>
+    </div>
   </div>
 </template>

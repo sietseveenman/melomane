@@ -5,15 +5,15 @@
 import type { Id } from "@/api";
 import Cover from "./Cover.vue";
 
-defineProps<{ coverArt?: Id; mini?: boolean; still?: boolean }>();
+defineProps<{ coverArt?: Id; still?: boolean }>();
 </script>
 
 <template>
-  <div class="platter" :class="{ mini, still }">
+  <div class="platter" :class="{ still }">
     <div class="marker"></div>
     <div class="disc-face">
       <div class="label">
-        <slot><Cover :id="coverArt" :size="mini ? 96 : 320" /></slot>
+        <slot><Cover :id="coverArt" :size="320" /></slot>
       </div>
     </div>
   </div>

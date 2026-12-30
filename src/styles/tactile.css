@@ -2,6 +2,9 @@
   /* ---- tunables (bench panel) ---- */
   --relief: 1; /* neumorphic depth multiplier */
   --r: 1; /* corner radius multiplier */
+  --key-relief: 1; /* the same two for the keys: .tile, .pill, .seg */
+  --key-round: 1;
+  --dish-round: 1; /* the corners of their raised dish */
   --grain-opacity: 0.06;
   --grain-blend: multiply;
   --crt-glow: 0.6;
@@ -20,19 +23,68 @@
   --tile-b: #dfddd4;
   --cap-a: #f2f0ea;
   --cap-b: #dcdad0;
-  --sh-l: rgba(255, 255, 255, 0.88);
-  --sh-d: rgba(166, 162, 149, 0.52);
   --sh-id: rgba(156, 152, 139, 0.65);
   --sh-il: rgba(255, 255, 255, 0.88);
   --edge: rgba(255, 255, 255, 0.65);
-  --well-edge: rgba(255, 255, 255, 0.45);
-  --switch-edge: rgba(255, 255, 255, 0.5);
+  --recess: rgba(88, 70, 46, 0.5); /* shade inside a recess */
+  /* Panels: machined plates of satin, bead-blasted metal. A dark outline, a chamfer lit at
+     the upper left and shaded at the lower right, and a cast shadow on the desk below. */
+  --plate-hi: color-mix(in srgb, var(--chassis-hi) 20%, #fff);
+  --plate-lo: color-mix(in srgb, var(--chassis-lo) 68%, #4a3f30);
+  --plate-far: color-mix(in srgb, var(--chassis-lo) 92%, #5e5444); /* corner away from the light */
+  --plate-line: rgba(66, 58, 46, 0.5);
+  --plate-cast: rgba(58, 46, 30, 0.34);
+  --sheen: rgba(255, 255, 255, 0.55);
+  --desk-hi: color-mix(in srgb, var(--bg-canvas) 55%, var(--chassis-hi));
+  --desk-lo: color-mix(in srgb, var(--bg-canvas) 88%, #3a3226);
+  /* Wood backgrounds (theme.ts) set a scan, light falling over it, and no metal texture. */
+  --desk-wood: none;
+  --wood-scale: 1; /* 1280px a tile: the scans are 2560px, so sharp on 2x screens */
+  --desk-light: none;
+  --desk-tooth: var(--blast);
+  --engrave: 0 1px 0 rgba(255, 255, 255, 0.6); /* lower lip of labels cut into a plate */
+  --blast: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='4' seed='14' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.33 .33 .33 0 0 .33 .33 .33 0 0 .33 .33 .33 0 0 0 0 0 0 .3'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* Hex screws, turned differently. */
+  --screw-a: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='-5 -5 10 10'%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%23fff' stop-opacity='.65'/%3E%3Cstop offset='.5' stop-color='%23fff' stop-opacity='.05'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='.5'/%3E%3C/linearGradient%3E%3Ccircle r='4.3' fill='%23fff' fill-opacity='.4' cy='.7'/%3E%3Ccircle r='4.3' fill='%23787773'/%3E%3Ccircle r='4.3' fill='url(%23g)'/%3E%3Ccircle r='4' fill='none' stroke='%23181818' stroke-opacity='.7' stroke-width='.7'/%3E%3Cpath transform='rotate(20)' d='M0-2.1 1.8-1V1L0 2.1-1.8 1V-1Z' fill='%231e1e1d'/%3E%3C/svg%3E");
+  --screw-b: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='-5 -5 10 10'%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%23fff' stop-opacity='.65'/%3E%3Cstop offset='.5' stop-color='%23fff' stop-opacity='.05'/%3E%3Cstop offset='1' stop-color='%23000' stop-opacity='.5'/%3E%3C/linearGradient%3E%3Ccircle r='4.3' fill='%23fff' fill-opacity='.4' cy='.7'/%3E%3Ccircle r='4.3' fill='%23787773'/%3E%3Ccircle r='4.3' fill='url(%23g)'/%3E%3Ccircle r='4' fill='none' stroke='%23181818' stroke-opacity='.7' stroke-width='.7'/%3E%3Cpath transform='rotate(48)' d='M0-2.1 1.8-1V1L0 2.1-1.8 1V-1Z' fill='%231e1e1d'/%3E%3C/svg%3E");
+  /* Switches: a slot with sloped sides, dark once on, and the disc in it. */
+  --slot-off: color-mix(in srgb, var(--groove) 84%, #7a6248);
+  --slot-on: #35291f;
+  --slot-shade: rgba(58, 44, 30, 0.42);
+  --slope-dark: color-mix(in srgb, var(--chassis-lo) 72%, #6b5a45);
+  --slope-light: color-mix(in srgb, var(--chassis-hi) 45%, #fff);
+  --disc: #ece7dc;
+  --disc-on: #a89a8a;
+  /* Fader handles: ribbed, dark in every tone. */
+  --fader: #3d3029;
+  --fader-hi: #66534a;
+  --fader-lo: #211813; /* side wall, bottoms of the ribs */
+  --fader-cast: rgba(58, 42, 26, 0.36);
   /* Switch handles and pucks snapping into place; the 2nd value is the overshoot (1 = none). */
   --switch-ease: cubic-bezier(0.34, 1.4, 0.64, 1);
   --rule: rgba(37, 36, 34, 0.1);
   --ink: #252422;
   --ink-2: #63615a;
   --muted: #7a7870;
+  --hot: var(--hero-text);
+
+  /* ---- ink per ground: the theme can give the background (canvas) a color far from the
+     panels', so .page switches to the canvas' ink and the surfaces on it switch back.
+     Both follow the chassis tone until a background (theme.ts) sets --canvas-*. ---- */
+  --canvas-ink: var(--ink);
+  --canvas-ink-2: var(--ink-2);
+  --canvas-muted: var(--muted);
+  --canvas-hot: var(--hot);
+  --canvas-engrave: var(--engrave);
+  --canvas-bed-dark: var(--bed-dark);
+  --canvas-bed-light: var(--bed-light);
+  --panel-ink: var(--ink);
+  --panel-ink-2: var(--ink-2);
+  --panel-muted: var(--muted);
+  --panel-hot: var(--hot);
+  --panel-engrave: var(--engrave);
+  --panel-bed-dark: var(--bed-dark);
+  --panel-bed-light: var(--bed-light);
 
   /* ---- 1970s Braun palette ---- */
   --ochre: #eab32e;
@@ -46,12 +98,39 @@
   --on-charcoal: #f5f2e8;
   --obsidian: #1c1b19;
 
+  /* ---- keycaps (.tile, .pill): molded skirt, raised dish, black well around it.
+     .hero and .second swap the --key-* colors; the smoke tone (theme.ts) dims the light. ---- */
+  --key-hi: var(--cap-a); /* skirt, lit corner */
+  --key-base: var(--tile-a);
+  --key-shade: var(--cap-b); /* skirt, far corner */
+  --key-dish-a: var(--tile-b); /* dish: concave, so darker where the light comes from */
+  --key-dish-b: var(--cap-a);
+  --key-ink: var(--charcoal);
+  --key-label: var(--ink-2);
+  --key-on: color-mix(in srgb, var(--hero-text) 75%, var(--ink)); /* mark on a latched key */
+  --key-glint: rgba(255, 255, 255, 0.9); /* catchlight on the upper edges */
+  --key-edge: rgba(72, 70, 62, 0.42); /* bevel on the lower edges */
+  --key-line: rgba(110, 106, 94, 0.3); /* hairline around the dish */
+  --key-cast: rgba(45, 43, 36, 0.46); /* the dish's shadow on the skirt */
+  --bed: #0c0b0a; /* the well the keys sit in */
+  --bed-dark: rgba(70, 66, 54, 0.55); /* its chamfer: cut edge, then catchlight */
+  --bed-light: rgba(255, 255, 255, 0.95);
+  --key-r: calc(9px * var(--key-round));
+  --bed-gap: 3px;
+  /* Relief for the shadows of faders, knobs and switches, capped so they stay close. */
+  --lift: min(var(--relief), 1.4);
+
   /* hero accent (bench panel can swap) */
   --hero: var(--tangerine);
   --hero-hi: #f26b3d;
   --hero-dark: var(--tangerine-dark);
   --hero-ink: #fffdf9;
   --hero-glow: rgba(190, 63, 20, 0.36);
+  /* Its roles; the neutral accents (theme.ts) set colors of their own for these. */
+  --hero-text: var(--hero-dark); /* text on a light surface */
+  --hero-lit: var(--hero); /* light, and anything on a dark surface */
+  --hero-lit-hi: var(--hero-hi);
+  --hero-mark: var(--hero); /* outlines and marks on a panel */
 
   /* secondary accent: gradients' start, the favorite switch, cover placeholders */
   --second: var(--ochre);
@@ -59,10 +138,13 @@
   --second-dark: var(--ochre-dark);
   --second-ink: #252422;
   --second-glow: rgba(182, 132, 18, 0.32);
+  --second-lit: var(--second);
+  --second-lit-hi: var(--second-hi);
+  --second-mark: var(--second);
 
-  /* CRT phosphor: the accents */
-  --phosphor: var(--hero);
-  --phosphor-2: var(--second);
+  /* CRT phosphor: the accents, unless the theme picks display colours (CRTS, CRT_SECONDS in theme.ts) */
+  --phosphor: var(--hero-lit);
+  --phosphor-2: var(--second-lit);
   --crt-bg: #161513;
 
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -70,14 +152,21 @@
 
   /* ---- derived shadows (recomputed when --relief changes) ---- */
   --raise-sm:
-    calc(-3px * var(--relief)) calc(-3px * var(--relief)) calc(7px * var(--relief)) var(--sh-l),
-    calc(3px * var(--relief)) calc(3px * var(--relief)) calc(8px * var(--relief)) var(--sh-d);
+    0 0 0 0.5px var(--plate-line),
+    calc(1px * var(--relief)) calc(1.5px * var(--relief)) calc(2px * var(--relief))
+      var(--plate-cast),
+    calc(2px * var(--relief)) calc(4px * var(--relief)) calc(7px * var(--relief)) -2px
+      var(--plate-cast);
   --raise-md:
-    calc(-5px * var(--relief)) calc(-5px * var(--relief)) calc(11px * var(--relief)) var(--sh-l),
-    calc(5px * var(--relief)) calc(5px * var(--relief)) calc(12px * var(--relief)) var(--sh-d);
+    0 0 0 1px var(--plate-line),
+    calc(1px * var(--relief)) calc(2px * var(--relief)) calc(3px * var(--relief)) var(--plate-cast),
+    calc(6px * var(--relief)) calc(12px * var(--relief)) calc(20px * var(--relief)) -6px
+      var(--plate-cast);
   --raise-lg:
-    calc(-8px * var(--relief)) calc(-8px * var(--relief)) calc(18px * var(--relief)) var(--sh-l),
-    calc(8px * var(--relief)) calc(8px * var(--relief)) calc(20px * var(--relief)) var(--sh-d);
+    0 0 0 1px var(--plate-line),
+    calc(2px * var(--relief)) calc(3px * var(--relief)) calc(5px * var(--relief)) var(--plate-cast),
+    calc(9px * var(--relief)) calc(18px * var(--relief)) calc(32px * var(--relief)) -8px
+      var(--plate-cast);
   --inset-sm:
     inset calc(2px * var(--relief)) calc(2px * var(--relief)) calc(5px * var(--relief)) var(--sh-id),
     inset calc(-2px * var(--relief)) calc(-2px * var(--relief)) calc(4px * var(--relief))
@@ -95,15 +184,29 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* The desk. The scroller's scrolls along with the content (see .scroll), so the panels lie on
+   it instead of floating above it; the body's shows on overscroll. */
+html,
+body,
+.scroll {
+  background-image:
+    var(--desk-tooth), var(--desk-light), var(--desk-wood),
+    radial-gradient(
+      130% 100% at 30% 12%,
+      var(--desk-hi) 0%,
+      var(--bg-canvas) 48%,
+      var(--desk-lo) 100%
+    );
+  background-size: auto, auto, calc(1280px * var(--wood-scale)), auto;
+  background-blend-mode: overlay, normal, normal, normal;
+}
+
 html,
 body {
   margin: 0;
   padding: 0;
   height: 100%;
   background-color: var(--bg-canvas);
-  background-image:
-    radial-gradient(circle at 12% 8%, rgba(234, 179, 46, 0.14), transparent 40%),
-    radial-gradient(circle at 88% 12%, rgba(232, 90, 42, 0.11), transparent 42%);
   color: var(--ink);
   font-family: var(--font-sans);
   line-height: 1.4;
@@ -178,15 +281,29 @@ p {
 
 .scroll {
   grid-area: main;
+  background-attachment: local; /* the desk scrolls with what lies on it */
   overflow-y: auto;
   overflow-x: hidden;
   min-height: 0;
   scrollbar-width: thin;
-  scrollbar-color: rgba(37, 36, 34, 0.25) transparent;
-  scrollbar-gutter: stable;
+  scrollbar-color: color-mix(in srgb, var(--canvas-ink) 25%, transparent) transparent;
+}
+/* ScrollThumb.vue draws the scrollbar here: a native one would cut a strip off the desk. */
+@media (pointer: fine) {
+  .scroll {
+    scrollbar-width: none;
+  }
 }
 
 .page {
+  --ink: var(--canvas-ink);
+  --ink-2: var(--canvas-ink-2);
+  --muted: var(--canvas-muted);
+  --hot: var(--canvas-hot);
+  --engrave: var(--canvas-engrave);
+  --bed-dark: var(--canvas-bed-dark);
+  --bed-light: var(--canvas-bed-light);
+  color: var(--ink);
   padding: 16px 16px 140px;
   display: flex;
   flex-direction: column;
@@ -218,24 +335,110 @@ p {
 /* =========================================================================
    SURFACES
    ========================================================================= */
+/* Nothing but panels (.module, .chassis) and strips (.strip) lies on the desk: everything else
+   is mounted on one, a list's cards (.album-tile, .track-pill) on the panel with its title. */
+/* Everything with a chassis-colored face: the panels' ink again (see --canvas-ink). */
+.chassis,
+.module,
+.strip,
+.well,
+.field,
+.album-tile,
+.track-pill {
+  --ink: var(--panel-ink);
+  --ink-2: var(--panel-ink-2);
+  --muted: var(--panel-muted);
+  --hot: var(--panel-hot);
+  --engrave: var(--panel-engrave);
+  --bed-dark: var(--panel-bed-dark);
+  --bed-light: var(--panel-bed-light);
+  color: var(--ink);
+}
+/* The plates everything is mounted on; the transparent border shows the chamfer. */
+.chassis,
+.module,
+.strip {
+  border: 1px solid transparent;
+  background:
+    var(--blast) padding-box,
+    linear-gradient(112deg, transparent 8%, var(--sheen) 27%, transparent 50%) padding-box,
+    linear-gradient(160deg, var(--chassis-hi) 0%, var(--chassis) 45%, var(--plate-far) 100%)
+      padding-box,
+    linear-gradient(150deg, var(--plate-hi) 25%, var(--plate-lo) 75%) border-box;
+  background-blend-mode: overlay, normal, normal, normal;
+}
 .chassis {
-  background: linear-gradient(
-    165deg,
-    var(--chassis-hi) 0%,
-    var(--chassis) 60%,
-    var(--chassis-lo) 100%
-  );
   border-radius: calc(26px * var(--r));
-  border: 1px solid var(--edge);
   box-shadow: var(--raise-lg);
   padding: 20px;
 }
+/* A plate one row high: a title with its keys, or a loose message. */
+.strip {
+  border-radius: calc(16px * var(--r));
+  box-shadow: var(--raise-md);
+  min-height: 54px; /* as high with keys as without */
+  padding: 8px 16px;
+}
+/* Screws, in line with the content: a pair in the panel's title row (.plate-head), a pair in
+   a row of their own at its foot, and one at either end of a strip, the header and player bar. */
+.strip,
+.plate-head {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 10px;
+}
+.strip > :first-child,
+.plate-head > :first-child {
+  margin-right: auto;
+}
+.strip::before,
+.strip::after,
+.plate-head::before,
+.plate-head::after,
+.a-top::before,
+.a-top::after,
+.a-bar::before,
+.a-bar::after {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 10px;
+  background: var(--screw-a) center / contain no-repeat;
+}
+.strip::after,
+.plate-head::after,
+.a-top::after,
+.a-bar::after {
+  background-image: var(--screw-b);
+}
+.a-top::before,
+.a-top::after,
+.a-bar::before,
+.a-bar::after {
+  position: absolute;
+  top: calc(50% - 5px);
+  left: 18px;
+}
+.a-top::after,
+.a-bar::after {
+  left: auto;
+  right: 18px;
+}
+.module::after {
+  content: "";
+  height: 10px;
+  margin-top: auto; /* at the foot of a stretched panel */
+  align-self: stretch;
+  background:
+    var(--screw-b) left / 10px no-repeat,
+    var(--screw-a) right / 10px no-repeat;
+}
 
 .module {
-  background: linear-gradient(165deg, var(--chassis-hi) 0%, var(--tile-b) 100%);
+  --pad: 20px;
   border-radius: calc(20px * var(--r));
-  padding: 18px;
-  border: 1px solid var(--edge);
+  padding: var(--pad);
   box-shadow: var(--raise-md);
   display: flex;
   flex-direction: column;
@@ -243,11 +446,47 @@ p {
   min-width: 0;
 }
 
+@container dev (min-width: 640px) {
+  .module {
+    --pad: 24px;
+  }
+}
+
+/* Phones: a panel's cards reach closer to its sides than the rest, for room. */
+@container dev (max-width: 639px) {
+  .module > .list,
+  .module > .grid-albums {
+    margin-inline: calc(10px - var(--pad));
+  }
+}
+
+/* A display at the top of a module sits close to its edges: 6px in on the top and sides, its
+   corners following the module's (20px less the inset). */
+.deck {
+  gap: 14px;
+}
+.deck > .crt:first-child {
+  margin: calc(6px - var(--pad)) calc(6px - var(--pad)) 0;
+  --crt-r: calc(20px * var(--r) - 6px);
+}
+
+/* Recesses milled into the panel (wells, text fields, the sliders' slots): a floor in the
+   panel's own color, its upper left edge in shade and its lower right edge lit. */
+.well,
+.field,
+.slider {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(165deg, var(--well-a) 0%, var(--well-b) 100%) padding-box,
+    linear-gradient(165deg, var(--slope-dark) 15%, var(--slope-light) 75%) border-box;
+  box-shadow:
+    inset calc(1.5px * var(--lift)) calc(3px * var(--lift)) calc(5px * var(--lift)) -1px
+      var(--recess),
+    inset calc(-1px * var(--lift)) calc(-2px * var(--lift)) calc(3px * var(--lift)) -1px
+      var(--slope-light);
+}
 .well {
-  background: linear-gradient(165deg, var(--well-a) 0%, var(--well-b) 100%);
   border-radius: calc(16px * var(--r));
-  border: 1px solid var(--well-edge);
-  box-shadow: var(--inset-md);
 }
 
 .rule {
@@ -267,13 +506,21 @@ p {
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--muted);
+  text-shadow: var(--engrave);
+}
+/* Printed, not engraved: legends on keys, lines on a display. */
+.tile,
+.pill,
+.crt,
+.seg {
+  --engrave: none;
 }
 .micro.xs {
   font-size: 9px;
   /*line-height: 0.6;*/
 }
 .micro.hot {
-  color: var(--hero-dark);
+  color: var(--hot);
 }
 .micro.ink {
   color: var(--ink);
@@ -308,37 +555,154 @@ p {
   min-width: 0;
 }
 
-.section-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
 /* =========================================================================
    TILES / KEYS
    ========================================================================= */
-.tile {
+/* A key is a two-stage keycap: the element is the skirt, ::before the raised dish that
+   carries the icon or legend (::after draws the hover line). Side by side in a .keybed
+   keys share one black well; on its own a key brings a socket: its border. */
+.tile,
+.pill {
+  --skirt: 6px; /* skirt left visible around the dish */
+  --dish: 12px; /* the dish's corner radius, times --dish-round */
+  --half: 20px; /* half the key's height, or a bit more: how round it can get */
+  --sink: 1px; /* how far the dish moves when the key is down */
+  --rim: -1px -1px 1px var(--bed-dark), 1px 1.5px 1px var(--bed-light);
   position: relative;
+  isolation: isolate; /* keeps ::before (z-index -1) above the skirt */
   display: inline-flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 10px;
-  background: linear-gradient(155deg, var(--tile-a) 0%, var(--tile-b) 100%);
-  border: 1px solid var(--edge);
-  border-radius: calc(18px * var(--r));
-  box-shadow: var(--raise-md);
-  color: var(--charcoal);
+  border: 2px solid var(--bed);
+  border-radius: calc(var(--key-r) + 2px);
+  background: padding-box
+    linear-gradient(
+      145deg,
+      var(--key-hi) 0%,
+      var(--key-base) 42%,
+      var(--key-shade) 82%,
+      var(--key-base) 100%
+    );
+  box-shadow:
+    inset 1px 1px 0.8px var(--key-glint),
+    inset -1px -1.5px 1.5px var(--key-edge),
+    var(--rim);
+  color: var(--key-ink);
   cursor: pointer;
   user-select: none;
   transition:
-    transform 0.1s ease,
-    box-shadow 0.12s ease,
-    background 0.15s ease;
+    transform 0.07s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.07s ease,
+    filter 0.07s ease;
 }
+.tile::before,
+.pill::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--skirt);
+  /* However sharp, the dish's corner stays inside the key's: at least half as far from it as
+     along the sides, where it's --skirt. (√2 (R - skirt - r) + r = R - skirt / 2, solved for r.) */
+  border-radius: max(
+    var(--dish) * var(--dish-round),
+    min(var(--key-r), var(--half)) - 2.2 * var(--skirt)
+  );
+  background: radial-gradient(
+    115% 115% at 32% 28%,
+    var(--key-dish-a) 0%,
+    var(--key-base) 58%,
+    var(--key-dish-b) 100%
+  );
+  box-shadow:
+    0 calc(3.5px * var(--key-relief)) calc(4px * var(--key-relief)) -1px var(--key-cast),
+    0 0 0 1px var(--key-line),
+    inset 0 1.5px 1px var(--key-glint),
+    inset 0 -1.5px 2px var(--key-line);
+  transition:
+    transform 0.07s ease,
+    box-shadow 0.07s ease;
+  pointer-events: none;
+}
+/* Down: held (mouse, or .is-pressed from the keyboard: src/stores/keyboard.ts), or latched.
+   The dish stays raised but sits closer to the skirt: a shorter, tighter shadow. */
+.tile:active:not(:disabled, [aria-disabled="true"]),
+.tile.is-pressed:not(:disabled),
+.tile.is-on,
+.pill:active:not(:disabled, [aria-disabled="true"]),
+.pill.is-on {
+  filter: brightness(0.965);
+  box-shadow:
+    inset 0.5px 0.5px 0.5px color-mix(in srgb, var(--key-glint) 60%, transparent),
+    inset -1px -1px 2px var(--key-edge),
+    var(--rim);
+}
+.tile:active:not(:disabled, [aria-disabled="true"])::before,
+.tile.is-pressed:not(:disabled)::before,
+.tile.is-on::before,
+.pill:active:not(:disabled, [aria-disabled="true"])::before,
+.pill.is-on::before {
+  transform: translateY(var(--sink)) scale(0.99);
+  box-shadow:
+    0 calc(1.5px * var(--key-relief)) calc(2px * var(--key-relief)) -0.5px var(--key-cast),
+    0 0 0 1px var(--key-line),
+    inset 0 1.2px 1px color-mix(in srgb, var(--key-glint) 85%, transparent),
+    inset 0 -1px 1.5px var(--key-line);
+}
+/* Latched: the accent color on icon and legend tells it from a key that's up. */
+.tile.is-on,
+.pill.is-on {
+  color: var(--key-on);
+  --key-label: var(--key-on);
+}
+/* Disabled: the cap stays solid (the well is black), its legend fades. */
+.tile:disabled,
+.pill:disabled {
+  cursor: not-allowed;
+  color: color-mix(in srgb, var(--key-ink) 38%, var(--key-base));
+  --key-label: currentColor;
+}
+
+/* The well for keys side by side: one black cutout with a chamfered rim. */
+.keybed {
+  display: grid;
+  gap: var(--bed-gap);
+  padding: var(--bed-gap);
+  /* Follows its keys, up to where rows of round ones would stick out of its corners. */
+  border-radius: calc(min(var(--key-r), 30px) + var(--bed-gap));
+  background: var(--bed);
+  box-shadow:
+    -1px -1px 1px var(--bed-dark),
+    1px 1.5px 1px var(--bed-light);
+}
+.keybed.row {
+  grid-auto-flow: column;
+  justify-content: start;
+}
+.keybed .tile {
+  --rim: 0 0 transparent;
+  --sink: 0px;
+  border: 0;
+  border-radius: var(--key-r);
+}
+/* The whole key goes down in its well; in its own socket (the key's border) only the dish does. */
+.keybed .tile:active:not(:disabled, [aria-disabled="true"]),
+.keybed .tile.is-pressed:not(:disabled),
+.keybed .tile.is-on {
+  transform: translateY(1.6px) scale(0.984);
+}
+
+.tile {
+  --skirt: 7px;
+  --dish: 15px;
+  --half: 40px;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+}
+.tile .micro:not(.ink) {
+  color: var(--key-label);
+}
+
 /* Hover on keys and pills: no lightening; a line runs once around the edge
    instead. Its head sweeps clockwise from a random point; once the loop is
    closed, its tail follows round, so the line is gone when the run ends.
@@ -355,17 +719,18 @@ p {
 }
 .tile::after,
 .pill::after {
+  opacity: 0.7;
   content: "";
   position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  padding: var(--draw-thickness, 1px);
+  inset: -2px; /* in the black gap around the key */
+  border-radius: calc(var(--key-r) + 2px);
+  padding: var(--draw-thickness, 1.5px);
   box-sizing: border-box;
   /* --start: a random angle per hover, set by App.vue */
   background: conic-gradient(
     from var(--start, 0deg),
     transparent var(--tail),
-    var(--draw-color, rgba(255, 255, 255, 0.2)) var(--tail) var(--draw),
+    var(--draw-color, rgba(255, 255, 255, 0.55)) var(--tail) var(--draw),
     transparent 0
   );
   -webkit-mask:
@@ -376,13 +741,6 @@ p {
     linear-gradient(#000 0 0) content-box exclude,
     linear-gradient(#000 0 0);
   pointer-events: none;
-}
-.hero {
-  --draw-thickness: 2px;
-  --draw-color: rgba(255, 255, 255, 0.5);
-}
-.second {
-  --draw-color: rgba(255, 255, 255, 0.2);
 }
 @keyframes draw-line {
   /* The head draws the full loop, then the tail follows it round. */
@@ -400,8 +758,8 @@ p {
   }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .tile:hover::after,
-  .pill:hover:not(:disabled)::after {
+  /* :where() adds no specificity, so the focus and downloading rules below still win. */
+  :is(.tile, .pill):hover:where(:not(:disabled, [aria-disabled="true"]))::after {
     animation: draw-line 0.78s ease-in-out;
   }
 }
@@ -414,7 +772,7 @@ p {
    (DownloadIcon.vue) bounces. With reduced motion the line is a steady outline. */
 .tile.is-downloading::after {
   --draw-thickness: 2px;
-  --draw-color: var(--hero);
+  --draw-color: var(--hero-mark);
   --draw: 360deg;
   --start: 0deg; /* hovering sets a new one on the tile: don't jump mid-loop */
 }
@@ -423,18 +781,13 @@ p {
     animation: draw-line 1.8s ease-in-out infinite;
   }
 }
-/* .is-pressed: held down from the keyboard (src/stores/keyboard.ts). */
-.tile:active:not(:disabled, [aria-disabled="true"]),
-.tile.is-pressed:not(:disabled),
-.tile.is-on {
-  transform: translateY(1px);
-  box-shadow: var(--inset-md);
-}
 .tile.sq {
   aspect-ratio: 1;
 }
 .tile.sm {
-  border-radius: calc(14px * var(--r));
+  --skirt: 5px;
+  --dish: 11px;
+  --half: 24px;
   padding: 6px;
   gap: 3px;
 }
@@ -443,11 +796,6 @@ p {
   justify-content: flex-start;
   gap: 12px;
   padding: 10px 14px;
-}
-.tile .led {
-  position: absolute;
-  top: 8px;
-  right: 8px;
 }
 
 .disc {
@@ -471,10 +819,13 @@ p {
   width: 58px;
   height: 58px;
 }
-.tile.is-on .disc,
-.tile.is-pressed:not(:disabled) .disc,
-.tile:active:not(:disabled, [aria-disabled="true"]) .disc {
-  box-shadow: var(--inset-sm);
+/* On a key the dish does the raising: the disc only holds the icon's place. */
+.tile .disc {
+  width: 32px;
+  height: 28px;
+  background: none;
+  border: 0;
+  box-shadow: none;
 }
 
 /* round key = a disc you can press on its own */
@@ -489,87 +840,69 @@ p {
   box-shadow: var(--inset-sm);
 }
 
+/* Accent keys: the same cap molded in the hero or second accent. */
 .hero {
-  background: linear-gradient(
-    150deg,
-    var(--hero-hi) 0%,
-    var(--hero) 55%,
-    var(--hero-dark) 100%
-  ) !important;
-  color: var(--hero-ink) !important;
-  border: 1px solid rgba(255, 226, 212, 0.55);
-  box-shadow:
-    calc(-5px * var(--relief)) calc(-5px * var(--relief)) calc(12px * var(--relief)) var(--sh-l),
-    calc(5px * var(--relief)) calc(6px * var(--relief)) calc(14px * var(--relief)) var(--hero-glow),
-    inset 0 1px 1px rgba(255, 255, 255, 0.45);
+  --key-hi: var(--hero-hi);
+  --key-base: var(--hero);
+  --key-shade: var(--hero-dark);
+  --key-dish-a: color-mix(in srgb, var(--hero) 72%, var(--hero-dark));
+  --key-dish-b: var(--hero-hi);
+  --key-ink: var(--hero-ink);
+  --key-label: var(--hero-ink);
+  --key-on: var(--hero-ink);
+  --key-glint: color-mix(in srgb, var(--hero-hi) 45%, rgba(255, 255, 255, 0.8));
+  --key-edge: color-mix(in srgb, var(--hero-dark) 45%, rgba(0, 0, 0, 0.7));
+  --key-line: color-mix(in srgb, var(--hero-dark) 60%, transparent);
+  --key-cast: color-mix(in srgb, var(--hero-dark) 35%, rgba(0, 0, 0, 0.65));
 }
-.hero:active:not(:disabled, [aria-disabled="true"]),
-.hero.is-pressed:not(:disabled),
-.hero.is-on {
-  box-shadow:
-    inset 3px 3px 7px rgba(0, 0, 0, 0.35),
-    inset -2px -2px 5px rgba(255, 255, 255, 0.2);
-}
-.hero .disc {
-  background: rgba(255, 255, 255, 0.18);
-  border-color: rgba(255, 255, 255, 0.45);
-  box-shadow: none;
-  color: inherit;
-}
-.hero .micro {
-  color: inherit;
-}
-
 .second {
-  background: linear-gradient(
-    150deg,
-    var(--second-hi) 0%,
-    var(--second) 55%,
-    var(--second-dark) 100%
-  ) !important;
-  color: var(--second-ink) !important;
-  border: 1px solid rgba(255, 248, 224, 0.7);
-  box-shadow:
-    calc(-5px * var(--relief)) calc(-5px * var(--relief)) calc(12px * var(--relief)) var(--sh-l),
-    calc(5px * var(--relief)) calc(6px * var(--relief)) calc(14px * var(--relief))
-      var(--second-glow),
-    inset 0 1px 1px rgba(255, 255, 255, 0.6);
+  --key-hi: var(--second-hi);
+  --key-base: var(--second);
+  --key-shade: var(--second-dark);
+  --key-dish-a: color-mix(in srgb, var(--second) 72%, var(--second-dark));
+  --key-dish-b: var(--second-hi);
+  --key-ink: var(--second-ink);
+  --key-label: var(--second-ink);
+  --key-on: var(--second-ink);
+  --key-glint: color-mix(in srgb, var(--second-hi) 45%, rgba(255, 255, 255, 0.8));
+  --key-edge: color-mix(in srgb, var(--second-dark) 45%, rgba(0, 0, 0, 0.7));
+  --key-line: color-mix(in srgb, var(--second-dark) 60%, transparent);
+  --key-cast: color-mix(in srgb, var(--second-dark) 35%, rgba(0, 0, 0, 0.65));
 }
-.second .disc {
-  background: rgba(255, 255, 255, 0.3);
-  box-shadow: none;
+/* A round accent key on its own (the play key on covers): one stage, too small for two. */
+.disc.hero {
+  border: 0;
+  color: var(--key-ink);
+  background: radial-gradient(
+    115% 115% at 32% 28%,
+    var(--key-dish-a) 0%,
+    var(--key-base) 58%,
+    var(--key-dish-b) 100%
+  );
+  box-shadow:
+    0 0 0 2px var(--bed),
+    0 3px 6px 2px rgba(0, 0, 0, 0.35),
+    inset 0 1.5px 1px var(--key-glint),
+    inset 0 -1.5px 2px var(--key-edge);
 }
 
 /* =========================================================================
    PILLS, CHIPS, SEGMENTED
    ========================================================================= */
+/* A low, wide key with its legend on the dish. */
 .pill {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  --skirt: 4px;
+  --dish: 10px;
   gap: 8px;
-  padding: 10px 18px;
-  border-radius: 999px;
+  padding: 11px 18px;
   font-size: 13px;
   font-weight: 600;
-  border: 1px solid var(--edge);
-  background: linear-gradient(155deg, var(--tile-a), var(--tile-b));
-  color: var(--charcoal);
-  box-shadow: var(--raise-sm);
-  cursor: pointer;
-  user-select: none;
   white-space: nowrap;
-  transition: all 0.14s ease;
-}
-.pill:active:not(:disabled, [aria-disabled="true"]),
-.pill.is-on {
-  background: var(--groove);
-  color: var(--hero-dark);
-  box-shadow: var(--inset-sm);
 }
 .pill.sm {
-  padding: 7px 13px;
+  --skirt: 3px;
+  --dish: 9px;
+  padding: 8px 14px;
   font-size: 12px;
 }
 .pill.mono {
@@ -578,12 +911,6 @@ p {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.pill:disabled {
-  background: var(--chassis);
-  color: #9a978e;
-  box-shadow: none;
-  cursor: not-allowed;
-}
 
 .chips {
   display: flex;
@@ -591,17 +918,18 @@ p {
   flex-wrap: wrap;
 }
 
-/* segmented: pills inside a recessed track with a sliding puck */
+/* segmented: a keycap sliding along a black well */
 .seg {
   position: relative;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   padding: 4px;
-  border-radius: 999px;
-  background: var(--groove);
-  box-shadow: var(--inset-md);
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: calc(var(--key-r) + 4px);
+  background: var(--bed);
+  box-shadow:
+    -1px -1px 1px var(--bed-dark),
+    1px 1.5px 1px var(--bed-light);
 }
 .seg > a,
 .seg > button {
@@ -614,7 +942,7 @@ p {
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: #a5a195; /* on the black well, in every tone */
   text-align: center;
   cursor: pointer;
   display: inline-flex;
@@ -623,23 +951,25 @@ p {
   gap: 8px;
 }
 .seg > .is-on {
-  color: var(--ink);
+  color: var(--key-ink);
 }
 .seg .puck {
   position: absolute;
   z-index: 0;
   top: 4px;
   bottom: 4px;
-  border-radius: 999px;
-  background: linear-gradient(145deg, var(--cap-a), var(--tile-b));
-  box-shadow: 2px 2px 5px rgba(45, 43, 38, 0.3);
+  border-radius: var(--key-r);
+  background: linear-gradient(145deg, var(--key-hi), var(--key-base) 45%, var(--key-shade));
+  box-shadow:
+    inset 1px 1px 0.8px var(--key-glint),
+    inset -1px -1.5px 1.5px var(--key-edge);
   transition:
     left 0.25s var(--switch-ease),
     width 0.25s ease;
 }
 
 /* =========================================================================
-   LEDS, GRILLE, BRAND
+   LEDS, GRILLE
    ========================================================================= */
 .led {
   display: inline-block;
@@ -689,121 +1019,138 @@ html.is-playing .led.play {
   margin: auto;
 }
 .grille i.hot {
-  background: var(--hero);
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-.brand-mark {
-  display: grid;
-  grid-template-columns: repeat(2, 8px);
-  gap: 3px;
-  padding: 5px;
-  border-radius: calc(8px * var(--r));
-  background: var(--charcoal);
-}
-.brand-mark span {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-}
-.brand-mark span:nth-child(1) {
-  background: var(--ochre);
-}
-.brand-mark span:nth-child(2) {
-  background: var(--tangerine);
-}
-.brand-mark span:nth-child(3) {
-  background: var(--on-charcoal);
-}
-.brand-mark span:nth-child(4) {
-  background: var(--muted);
-}
-.wordmark {
-  font-weight: 800;
-  font-size: 16px;
-  letter-spacing: -0.02em;
+  background: var(--hero-lit);
 }
 
 /* =========================================================================
    SLIDER / SCRUBBER
    ========================================================================= */
+/* A fader in its own capsule recess: a thin dark groove (.rail, as long as the handle's
+   middle travels) and a ribbed handle with a line in the accent. Sized by --h. */
 .slider {
+  --h: 28px; /* the recess across */
+  --cap: calc(var(--h) * 1.36); /* the handle along the groove */
+  --along: 90deg;
+  --v: 0.35;
   position: relative;
-  height: 22px;
   display: flex;
-  align-items: center;
+  height: var(--h);
+  padding: 0 calc(var(--cap) / 2 + 3px);
+  border-radius: 999px;
   cursor: pointer;
   /* Let a swipe across the slider scroll the page (pointercancel), see Slider.vue. */
   touch-action: pan-y;
-  --v: 0.35;
+}
+.slider .rail {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .slider .groove {
   width: 100%;
-  height: 10px;
+  height: 5px;
   border-radius: 999px;
-  background: var(--groove);
-  box-shadow: var(--inset-sm);
+  background: var(--slot-on);
+  box-shadow:
+    inset 0 1px 1.5px rgba(0, 0, 0, 0.7),
+    0 1px 0 var(--slope-light);
   overflow: hidden;
 }
 .slider .fill {
   height: 100%;
   width: calc(var(--v) * 100%);
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--second) 0%, var(--hero) 100%);
+  background: linear-gradient(90deg, var(--second-lit) 0%, var(--hero-lit) 100%);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.35);
 }
+/* The handle stands up from the slot, lit from the upper left: the element is its body,
+   whose dark side wall shows below and to the right, and throws the shadow; ::before is
+   the top face with a sloped shoulder at each end; ::after the ribbed grip scooped out
+   between them, with the line. */
 .slider .thumb {
+  --line: color-mix(in srgb, var(--hero-lit-hi) 75%, #fff1d0);
+  --side: calc(var(--h) * 0.09); /* how much of the side wall shows */
   position: absolute;
   top: 50%;
   left: calc(var(--v) * 100%);
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
+  width: var(--cap);
+  height: calc(var(--h) * 0.76);
+  border-radius: calc(var(--h) * 0.15);
   transform: translate(-50%, -50%);
-  background: linear-gradient(145deg, #f7f5f0 0%, #dddad0 100%);
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: linear-gradient(160deg, var(--fader) 40%, var(--fader-lo) 75%);
   box-shadow:
-    -2px -2px 5px rgba(255, 255, 255, 0.15),
-    1px 1px 3px rgba(130, 126, 114, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+    0 0 0 0.5px rgba(20, 14, 10, 0.55),
+    1px 1.5px 1.5px rgba(30, 20, 12, 0.55),
+    calc(3px * var(--lift)) calc(4px * var(--lift)) calc(4px * var(--lift)) var(--fader-cast),
+    calc(8px * var(--lift)) calc(11px * var(--lift)) calc(11px * var(--lift)) var(--fader-cast);
   pointer-events: none;
 }
+.slider .thumb::before,
 .slider .thumb::after {
   content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--hero);
+  position: absolute;
 }
-.slider.thin {
-  height: 14px;
+.slider .thumb::before {
+  inset: 0 calc(var(--side) * 0.4) var(--side) 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(160deg, rgba(255, 236, 216, 0.16), transparent 45%, rgba(0, 0, 0, 0.22)),
+    linear-gradient(
+      var(--along),
+      var(--fader) 0%,
+      var(--fader-hi) 15%,
+      var(--fader) 19% 81%,
+      var(--fader-hi) 84%,
+      var(--fader-lo) 100%
+    );
+  box-shadow:
+    inset 0.75px 1px 0.5px rgba(255, 236, 216, 0.42),
+    inset -0.5px -0.75px 0.75px rgba(0, 0, 0, 0.5);
 }
-.slider.thin .groove {
-  height: 6px;
-}
-.slider.thin .thumb {
-  width: 14px;
-  height: 14px;
-}
-.slider.thin .thumb::after {
-  width: 4px;
-  height: 4px;
+.slider .thumb::after {
+  --groove-w: calc(var(--h) * 0.11); /* one rib and the gap next to it */
+  inset: 1px 18% calc(var(--side) + 0.5px); /* as far from both ends: the line marks the middle */
+  background:
+    linear-gradient(
+      var(--along),
+      transparent calc(50% - 1.75px),
+      rgba(0, 0, 0, 0.55) calc(50% - 1.75px) calc(50% - 1px),
+      var(--line) calc(50% - 1px) calc(50% + 1px),
+      rgba(0, 0, 0, 0.55) calc(50% + 1px) calc(50% + 1.75px),
+      transparent calc(50% + 1.75px)
+    ),
+    linear-gradient(
+      var(--along),
+      rgba(0, 0, 0, 0.5),
+      transparent 38%,
+      rgba(255, 236, 216, 0.12) 72%,
+      rgba(255, 236, 216, 0.2)
+    ),
+    repeating-linear-gradient(
+      var(--along),
+      var(--fader-lo) 0 calc(var(--groove-w) * 0.4),
+      var(--fader-hi) calc(var(--groove-w) * 0.52) calc(var(--groove-w) * 0.64),
+      var(--fader) calc(var(--groove-w) * 0.8),
+      var(--fader-lo) var(--groove-w)
+    );
+  box-shadow:
+    inset 0 1px 1px rgba(0, 0, 0, 0.35),
+    inset 0 -1px 0.5px rgba(255, 236, 216, 0.1);
 }
 /* vertical: fills from the bottom (Slider's `vertical`) */
 .slider.vertical {
+  --along: 180deg;
   touch-action: pan-x;
-  width: 22px;
-  height: 120px;
-  flex-direction: column;
-  justify-content: center;
+  width: var(--h);
+  height: 168px;
+  padding: calc(var(--cap) / 2 + 3px) 0;
+}
+.slider.vertical .rail {
+  align-items: stretch;
 }
 .slider.vertical .groove {
-  width: 10px;
+  width: 5px;
   height: 100%;
   display: flex;
   flex-direction: column-reverse;
@@ -811,13 +1158,18 @@ html.is-playing .led.play {
 .slider.vertical .fill {
   width: 100%;
   height: calc(var(--v) * 100%);
-  background: linear-gradient(0deg, var(--second) 0%, var(--hero) 100%);
+  background: linear-gradient(0deg, var(--second-lit) 0%, var(--hero-lit) 100%);
 }
 .slider.vertical .thumb {
   top: auto;
   left: 50%;
   bottom: calc(var(--v) * 100%);
+  width: calc(var(--h) * 0.76);
+  height: var(--cap);
   transform: translate(-50%, 50%);
+}
+.slider.vertical .thumb::after {
+  inset: 18% calc(var(--side) * 0.4 + 0.5px) 18% 1px;
 }
 .times {
   display: flex;
@@ -837,63 +1189,149 @@ html.is-playing .led.play {
   display: block;
   height: 100%;
   width: calc(var(--v, 0.35) * 100%);
-  background: linear-gradient(90deg, var(--second), var(--hero));
+  background: linear-gradient(90deg, var(--second-mark), var(--hero-mark));
 }
 
 /* =========================================================================
    SWITCH
    ========================================================================= */
-.switch {
+/* A disc sliding in a slot milled into the panel: a sloped rim (the border), the track,
+   and the disc nearly filling it. On, the track goes dark and a light comes on where the
+   disc was. .slot is the same slot with several stops (StopSwitch, Now playing's modes):
+   it brings a .stop per position and moves its disc itself; .off marks the off stop. */
+@property --track {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+.switch,
+.slot {
+  --slope: 3px;
+  --track: var(--slot-off);
   position: relative;
+  box-sizing: border-box;
+  border: var(--slope) solid transparent;
+  border-radius: 999px;
+  background:
+    linear-gradient(var(--track), var(--track)) padding-box,
+    linear-gradient(165deg, var(--slope-dark) 10%, var(--slope-light) 80%) border-box;
+  box-shadow:
+    inset 0 calc(1.5px * var(--lift)) calc(2.5px * var(--lift)) var(--slot-shade),
+    inset 0 0 0 0.5px var(--slot-shade);
+  flex-shrink: 0;
+  transition: --track 0.2s ease;
+}
+.switch {
   width: 56px;
   height: 28px;
-  border-radius: 999px;
-  background: var(--groove);
-  box-shadow: var(--inset-md);
-  border: 1px solid var(--switch-edge);
-  cursor: pointer;
-  flex-shrink: 0;
   padding: 0;
-  transition: background 0.2s ease;
+  cursor: pointer;
 }
-.switch::after {
+.switch.is-on,
+.slot.is-on {
+  --track: var(--slot-on);
+}
+/* The disc: ::after, or .puck where it carries an icon (FavoriteSwitch). */
+.switch::after,
+.slot::after,
+.switch .puck {
   content: "";
   position: absolute;
-  top: 3px;
-  left: 3px;
+  top: 1px;
+  left: 1px;
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: linear-gradient(145deg, #f6f4ef, #dfddd4);
-  box-shadow: 2px 2px 5px rgba(45, 43, 38, 0.35);
-  transition: transform 0.2s var(--switch-ease);
-}
-.switch.is-on {
-  background: linear-gradient(135deg, var(--hero), var(--hero-dark));
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.4), transparent 60%) var(--disc);
   box-shadow:
-    inset 2px 2px 5px rgba(0, 0, 0, 0.4),
-    0 1px 0 rgba(255, 255, 255, 0.6);
+    0 0 0 0.75px rgba(43, 33, 25, 0.6),
+    calc(2.5px * var(--lift)) calc(3px * var(--lift)) calc(4px * var(--lift)) rgba(43, 33, 25, 0.42),
+    inset 0.75px 1px 0.75px rgba(255, 255, 255, 0.75),
+    inset -0.75px -1px 1.25px rgba(90, 74, 56, 0.4);
+  pointer-events: none;
+  transition:
+    transform 0.2s var(--switch-ease),
+    background-color 0.2s ease;
 }
-/* Secondary-accent switch (favorite, login's personal mode). */
-.switch.is-on.alt {
-  background: linear-gradient(135deg, var(--second), var(--second-dark));
+.switch.is-on::after,
+.slot.is-on::after,
+.switch.is-on .puck {
+  background-color: var(--disc-on);
 }
 .switch.is-on::after {
   transform: translateX(28px);
 }
+/* The light, in the accent: under the resting disc's middle; on a slot, at the off stop. */
+.switch::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 2.5px);
+  left: 8.5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.switch.is-on::before {
+  opacity: 1;
+}
+.switch::before,
+.is-on > .stop.off::before {
+  --light: var(--hero-lit-hi);
+  background: color-mix(in srgb, var(--light) 55%, #fff1d0);
+  box-shadow: 0 0 5px 1px var(--light);
+}
+/* Secondary-accent switch (favorite, login's personal mode). */
+.switch.alt::before {
+  --light: var(--second-lit-hi);
+}
 /* Smaller switch, for rows and bars. */
 .switch.sm {
+  --slope: 2px;
   width: 40px;
   height: 22px;
 }
-.switch.sm::after {
-  top: 2px;
-  left: 2px;
+.switch.sm::after,
+.switch.sm .puck {
   width: 16px;
   height: 16px;
 }
 .switch.sm.is-on::after {
   transform: translateX(18px);
+}
+.switch.sm::before {
+  top: calc(50% - 2px);
+  left: 7px;
+  width: 4px;
+  height: 4px;
+}
+/* Stops: a small detent dot marks each free one. */
+.stop {
+  position: relative;
+  width: var(--stop);
+  height: var(--stop);
+}
+.stop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--slot-shade);
+  transition: background-color 0.2s ease;
+}
+.is-on > .stop:not(.off)::before {
+  background: rgba(255, 255, 255, 0.28);
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch::after,
+  .slot::after,
+  .switch .puck {
+    transition: none;
+  }
 }
 
 /* =========================================================================
@@ -905,9 +1343,6 @@ html.is-playing .led.play {
   gap: 10px;
   padding: 10px 16px;
   border-radius: 999px;
-  background: var(--groove);
-  box-shadow: var(--inset-md);
-  border: 1px solid rgba(255, 255, 255, 0.55);
   color: var(--ink-2);
 }
 .field input {
@@ -941,6 +1376,7 @@ html.is-playing .led.play {
   padding: 12px 8px;
 }
 .knob-unit .val {
+  position: relative; /* above the knob's shadow */
   font: 700 11px var(--font-mono);
   color: var(--ink);
   text-align: center;
@@ -957,18 +1393,35 @@ html.is-playing .led.play {
    CRT DISPLAY
    ========================================================================= */
 .crt {
+  --crt-r: calc(20px * var(--r));
+  position: relative;
   background: var(--obsidian);
-  border-radius: calc(20px * var(--r));
+  border-radius: var(--crt-r);
   padding: 14px;
   border: 3px solid #2e2d2a;
   box-shadow:
     inset 0 4px 14px rgba(0, 0, 0, 0.85),
-    var(--raise-md);
+    -1px -1px 1px var(--bed-dark),
+    1px 1.5px 1px var(--bed-light);
   color: #e8e4d8;
   display: flex;
   flex-direction: column;
   gap: 10px;
   min-width: 0;
+}
+/* The pane of glass over the whole display, with a slanted reflection. */
+.crt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--crt-r) - 3px); /* inside the bezel */
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.09),
+    rgba(255, 255, 255, 0.035) 28%,
+    transparent 28.3%
+  );
 }
 .crt .micro {
   color: #8f8b80;
@@ -1041,7 +1494,7 @@ html.is-playing .led.play {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* The CRT's header: visualizer tabs on the left, the `head` slot on the right. */
+/* The CRT's header (Home): a caption on the left, tabs on the right. */
 .crt-head {
   display: flex;
   align-items: center;
@@ -1088,7 +1541,48 @@ html.is-playing .led.play {
   caret-color: var(--phosphor);
 }
 .crt-input::placeholder {
-  color: color-mix(in srgb, var(--phosphor) 35%, transparent);
+  color: color-mix(in srgb, var(--phosphor) 55%, transparent);
+}
+/* A display the size of a field: a slimmer bezel than the big ones have.
+   (:where, so that a component can still adjust its own.) */
+.crt.sm,
+.crt.xs {
+  --crt-r: calc(14px * var(--r));
+  padding: 5px;
+}
+:where(.crt.sm, .crt.xs) .crt-screen {
+  display: block;
+  border-radius: calc(8px * var(--r));
+  cursor: text;
+}
+:where(.crt.sm, .crt.xs) .crt-screen:focus-within {
+  border-color: var(--phosphor);
+}
+/* As typed, not in capitals: names, themes and passwords are case-sensitive. */
+:where(.crt.sm, .crt.xs) .crt-input {
+  display: block;
+  padding: 12px 14px;
+  font-size: 16px;
+  text-transform: none;
+}
+/* Unlit: no glow of its own, so it stays sharp. */
+:where(.crt.sm, .crt.xs) .crt-input::placeholder {
+  text-shadow: none;
+}
+:where(.crt.sm, .crt.xs) .crt-input::selection {
+  background: var(--phosphor);
+  color: var(--obsidian);
+  text-shadow: none;
+}
+/* The same display with smaller type, for longer texts. */
+:where(.crt.xs) .crt-input {
+  font-size: 14px;
+}
+/* Filled in by the browser: still phosphor on glass. Its own background can't be overridden, only
+   kept from ever fading in. */
+.crt-input:autofill {
+  -webkit-text-fill-color: var(--phosphor);
+  transition: background-color 0s 999999s;
 }
 .marquee {
   overflow: hidden;
@@ -1200,89 +1694,38 @@ html.is-playing .led.play {
 /* =========================================================================
    JOG STAGE + PLATTER
    ========================================================================= */
-/* Stage colors: yellow over orange by default; album and now-playing stages take them
-   from the cover (useCoverPalette). Registered, so a new cover fades in. */
-@property --stage-top {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #f0be38;
-}
-@property --stage-top-end {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #e7ae24;
-}
-@property --stage-bottom {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #e85a2a;
-}
-@property --stage-bottom-end {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #dc4f20;
-}
-.jog-stage {
-  --split: 50%;
+/* A panel (.module) with the platter in a round recess, a scale engraved around it, and
+   what's on it on a CRT below. */
+.jog-well {
+  align-self: center;
+  --reach: 13px; /* gap and ticks around the recess */
   position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
-  padding: 18px;
-  border-radius: calc(22px * var(--r));
-  background: linear-gradient(
-    180deg,
-    var(--stage-top) 0%,
-    var(--stage-top-end) calc(var(--split) - 0.5%),
-    var(--stage-bottom) calc(var(--split) + 0.5%),
-    var(--stage-bottom-end) 100%
-  );
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  box-shadow: var(--raise-md);
-  transition:
-    --stage-top 0.8s ease,
-    --stage-top-end 0.8s ease,
-    --stage-bottom 0.8s ease,
-    --stage-bottom-end 0.8s ease;
+  flex: none;
+  margin: var(--reach);
+  padding: 7px;
+  border-radius: 50%;
 }
-.jog-stage.vertical {
-  background: linear-gradient(
-    90deg,
-    var(--stage-top) 0%,
-    var(--stage-top-end) calc(var(--split) - 0.5%),
-    var(--stage-bottom) calc(var(--split) + 0.5%),
-    var(--stage-bottom-end) 100%
-  );
-}
-.jog-stage .split-ticks {
+.jog-well::before {
+  content: "";
   position: absolute;
-  left: 16px;
-  right: 16px;
-  top: 50%;
-  height: 14px;
-  transform: translateY(-50%);
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgba(37, 36, 34, 0.65) 0 1.5px,
-    transparent 1.5px 10px
+  inset: calc(-1 * var(--reach) - 1px); /* 1px: the recess's border */
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from -0.4deg,
+    var(--muted) 0 0.8deg,
+    transparent 0.8deg 6deg
   );
+  mask: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6.5px));
   opacity: 0.55;
   pointer-events: none;
 }
-.meta-card {
-  position: relative;
-  z-index: 2;
-  flex: 1;
-  min-width: 200px;
-  background: rgba(232, 230, 222, 0.94);
-  border-radius: calc(16px * var(--r));
-  padding: 14px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  box-shadow: 0 6px 16px rgba(28, 27, 25, 0.18);
-  color: #252422;
+/* Its shadow falls on the floor of the recess, away from the light. */
+.jog-well .platter {
+  box-shadow:
+    0 0 0 0.5px rgba(20, 14, 10, 0.55),
+    calc(2px * var(--lift)) calc(3px * var(--lift)) calc(4px * var(--lift)) var(--fader-cast),
+    calc(5px * var(--lift)) calc(8px * var(--lift)) calc(12px * var(--lift)) var(--fader-cast),
+    inset 0 2px 3px rgba(255, 255, 255, 0.25);
 }
 
 .platter {
@@ -1371,20 +1814,9 @@ html[data-spin="0"] .platter .disc-face {
   height: 11%;
   transform: translateX(-50%);
   border-radius: 3px;
-  background: var(--hero);
-  box-shadow: 0 0 4px var(--hero);
+  background: var(--hero-lit);
+  box-shadow: 0 0 4px var(--hero-lit);
   z-index: 3;
-}
-.platter.mini {
-  --size: 48px;
-  box-shadow: 0 3px 8px rgba(28, 27, 25, 0.35);
-}
-.platter.mini .label {
-  width: 56%;
-  height: 56%;
-}
-.platter.mini .marker {
-  display: none;
 }
 @keyframes spin {
   to {
@@ -1499,10 +1931,16 @@ html[data-spin="0"] .platter .disc-face {
   gap: 12px;
   padding: 10px 14px;
   border-radius: calc(14px * var(--r));
-  background: linear-gradient(155deg, var(--tile-a) 0%, var(--tile-b) 100%);
-  border: 1px solid var(--edge);
+  background:
+    linear-gradient(155deg, var(--tile-a) 0%, var(--tile-b) 100%) padding-box,
+    linear-gradient(150deg, var(--plate-hi) 25%, var(--plate-lo) 75%) border-box;
+  border: 1px solid transparent;
   box-shadow: var(--raise-sm);
   cursor: pointer;
+  /* A text selection (or iOS's long-press callout) would hijack drag-to-reorder. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
   text-align: left;
   transition: all 0.14s ease;
   min-width: 0;
@@ -1510,12 +1948,12 @@ html[data-spin="0"] .platter .disc-face {
 }
 .track-pill.is-on {
   box-shadow: var(--inset-md);
-  border-color: color-mix(in srgb, var(--hero) 45%, transparent);
+  border-color: color-mix(in srgb, var(--hero-mark) 45%, transparent);
 }
 /* Downloading: the keys' running line (draw-line), but as an SVG outline. A conic
    gradient sweeps by angle, which on a wide, flat row crawls in the middle and
    shoots along the ends; a dash runs at an even pace. */
-.track-pill.is-downloading {
+.track-pill:has(> .draw-ring) {
   position: relative;
 }
 .draw-ring {
@@ -1528,9 +1966,15 @@ html[data-spin="0"] .platter .disc-face {
 }
 .draw-ring rect {
   fill: none;
-  stroke: var(--hero);
-  stroke-width: 2px;
+  stroke-width: 2px; /* the stroke is the gradient, set in DownloadStatus.vue */
   rx: calc(13px * var(--r)); /* the row's radius inside its border */
+}
+/* From the first accent on the left to the second on the right. */
+.draw-ring .from {
+  stop-color: var(--hero-mark);
+}
+.draw-ring .to {
+  stop-color: var(--second-mark);
 }
 @keyframes draw-ring {
   0% {
@@ -1561,7 +2005,7 @@ html[data-spin="0"] .platter .disc-face {
   flex-shrink: 0;
 }
 .track-pill.is-on .num {
-  color: var(--hero);
+  color: var(--hero-mark);
 }
 .track-pill .t {
   flex: 1;
@@ -1583,6 +2027,10 @@ html[data-spin="0"] .platter .disc-face {
 .track-pill .cover {
   width: 40px;
   border-radius: calc(8px * var(--r));
+}
+/* No native image drag; clicks land on the row. */
+.track-pill .cover img {
+  pointer-events: none;
 }
 
 .more {
@@ -1645,7 +2093,7 @@ html[data-spin="0"] .platter .disc-face {
   text-align: right;
 }
 .r-row.is-on .n {
-  color: var(--hero);
+  color: var(--hero-mark);
 }
 .r-row b {
   font-size: 14px;
@@ -1665,8 +2113,10 @@ html[data-spin="0"] .platter .disc-face {
   gap: 10px;
   padding: 10px;
   border-radius: calc(18px * var(--r));
-  background: linear-gradient(155deg, var(--tile-a), var(--tile-b));
-  border: 1px solid var(--edge);
+  background:
+    linear-gradient(155deg, var(--tile-a), var(--tile-b)) padding-box,
+    linear-gradient(150deg, var(--plate-hi) 25%, var(--plate-lo) 75%) border-box;
+  border: 1px solid transparent;
   box-shadow: var(--raise-md);
   min-width: 0;
   cursor: pointer;
@@ -1699,9 +2149,10 @@ html[data-spin="0"] .platter .disc-face {
     grid-auto-columns: 172px;
   }
 }
+/* At least two across, however narrow. */
 .grid-albums {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 50% - 8px), 1fr));
   gap: 16px;
 }
 
@@ -1721,8 +2172,9 @@ html[data-spin="0"] .platter .disc-face {
   display: flex;
   align-items: center;
   gap: 16px;
+  position: relative;
   margin: 14px 18px 4px;
-  padding: 12px 16px;
+  padding: 12px 42px;
   border-radius: calc(22px * var(--r));
 }
 .a-top .field {
@@ -1746,8 +2198,9 @@ html[data-spin="0"] .platter .disc-face {
   gap: 12px;
   border-bottom: 0;
   box-shadow:
-    0 calc(-6px * var(--relief)) calc(18px * var(--relief)) var(--sh-d),
-    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    0 0 0 1px var(--plate-line),
+    0 calc(-6px * var(--relief)) calc(18px * var(--relief)) calc(-4px * var(--relief))
+      var(--plate-cast);
   z-index: 5;
 }
 .a-dock .np {
@@ -1774,11 +2227,14 @@ html[data-spin="0"] .platter .disc-face {
   align-items: center;
   gap: 10px;
 }
-.a-dock .keys .tile {
+/* Wells of 48px keys; with the well's rim a row is 54px high. */
+.a-dock .keybed .tile {
+  --skirt: 6px;
+  --dish: 13px;
+  --half: 24px;
   width: 48px;
   height: 48px;
   padding: 0;
-  border-radius: calc(14px * var(--r));
 }
 .a-dock .tabs {
   display: flex;
@@ -1793,24 +2249,23 @@ html[data-spin="0"] .platter .disc-face {
   padding: 0 10px;
   min-width: 0;
 }
-/* Small phones: the tabs row and the track's platter, text and keys at 80%, for room
+/* Small phones: the tabs row and the track's text and keys at 80%, for room
    (keys included so both rows' buttons stay the same height). */
 @container dev (max-width: 500px) {
   .a-dock .tabs,
   .a-dock .keys,
-  .a-dock .np .platter,
   .a-dock .np .meta {
     zoom: 0.8;
   }
 }
 /* Below this the nameplate's grille no longer fits next to the keys:
-   28px dock padding + (4×48 keys + 4×10 gaps + ~80px grille) × 0.8 zoom ≈ 280px. */
+   28px dock padding + (4×48 keys + 5×3 well + 10 gap + ~80px grille) × 0.8 zoom ≈ 270px. */
 @container dev (max-width: 280px) {
   .a-dock .nameplate {
     display: none;
   }
   .a-dock .tabs {
-    justify-content: space-between;
+    justify-content: flex-end;
   }
 }
 .a-dock .nameplate .grille {
@@ -1822,26 +2277,23 @@ html[data-spin="0"] .platter .disc-face {
   width: 4px;
   height: 4px;
 }
-.a-dock .tabs .tile {
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  gap: 2px;
-  border-radius: calc(14px * var(--r));
-}
-.a-dock .tabs .tile .micro {
-  font-size: 8px;
-}
-
 .a-bar {
   grid-area: bottom;
+  position: relative;
   margin: 4px 18px 14px;
-  padding: 12px 18px;
+  padding: 12px 42px;
   border-radius: calc(24px * var(--r));
   display: grid;
   grid-template-columns: minmax(200px, 1fr) auto minmax(220px, 1.3fr) auto;
   align-items: center;
   gap: 24px;
+}
+/* Just past the phone layout everything only fits closer together. */
+@container dev (max-width: 1040px) {
+  .a-bar {
+    grid-template-columns: minmax(150px, 1fr) auto minmax(150px, 1.3fr) auto;
+    gap: 14px;
+  }
 }
 .a-bar .np {
   display: flex;
@@ -1849,20 +2301,16 @@ html[data-spin="0"] .platter .disc-face {
   gap: 12px;
   min-width: 0;
 }
-.a-bar .transport {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
 .a-bar .transport .tile {
-  width: 46px;
-  height: 46px;
+  --skirt: 6px;
+  --dish: 13px;
+  --half: 24px;
+  width: 48px;
+  height: 48px;
   padding: 0;
-  border-radius: calc(14px * var(--r));
 }
 .a-bar .transport .tile.hero {
-  width: 58px;
-  height: 52px;
+  width: 64px;
 }
 .a-bar .right {
   display: flex;
@@ -1972,5 +2420,5 @@ html.is-playing .i-play {
 }
 .avatar.is-on {
   box-shadow: var(--inset-sm);
-  color: var(--hero-dark);
+  color: var(--hero-text);
 }

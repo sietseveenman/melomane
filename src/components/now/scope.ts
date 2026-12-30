@@ -100,16 +100,23 @@ export function silence(s: Signal) {
   s.time.fill(128);
 }
 
-/** How the display draws the signal (a setting, picked on the display). */
+/** How the display draws the signal (a setting; clicking the display switches it). */
 export const VISUALIZERS = ["bars", "wave"] as const;
 export type Visualizer = (typeof VISUALIZERS)[number];
 export const isVisualizer = (v: unknown): v is Visualizer => VISUALIZERS.includes(v as Visualizer);
 
-/** State kept between frames: the bars' falling peak caps. */
+/** State kept between frames. */
 export interface Motion {
+  /** The bars' falling peak caps. */
   caps: number[];
+  /** The wave's earlier traces (-1..1), newest first, and the time (s) since the last. */
+  trails: number[][];
+  trailAge: number;
+  /** The bass level lately, and how hard it's hitting above that, 0..1. */
+  bass: number;
+  punch: number;
 }
-export const motion = (): Motion => ({ caps: [] });
+export const motion = (): Motion => ({ caps: [], trails: [], trailAge: 0, bass: 0, punch: 0 });
 
 export interface Frame {
   ctx: CanvasRenderingContext2D;
@@ -166,25 +173,17 @@ function label(
   ctx.fillText(text, x, y);
 }
 
-// ---- log spectrum bars + VU matrix ----
+/** Room at the left and right of the screen. */
+const pad = 18;
 
-const TICKS = [63, 250, 1000, 4000, 16000];
-
-function spectrum(f: Frame) {
-  const { ctx, w, h, dt, palette: p, motion: m } = f;
-  const pad = 18;
-
+/** The top of the screen: a caption, and a VU matrix at the right. */
+function header(f: Frame, caption: readonly string[]) {
+  const { ctx, w, palette: p } = f;
   // Matrix: one column per band group, lit bottom-up like a VU meter.
   const cols = 10;
   const rows = 4;
   const matrixW = (cols - 1) * 11 + 6;
-  label(
-    f,
-    ["ARCHIVE_LOG // RAYS RANGE 40 HZ - 16 KHZ", "RAYS RANGE 40 HZ - 16 KHZ", "40 HZ - 16 KHZ"],
-    pad,
-    22,
-    w - pad * 2 - matrixW - 12,
-  );
+  label(f, caption, pad, 22, w - pad * 2 - matrixW - 12);
   const groups = bands(f.signal, cols);
   for (let c = 0; c < cols; c++) {
     for (let r = 0; r < rows; r++) {
@@ -199,6 +198,20 @@ function spectrum(f: Frame) {
     }
   }
   ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+}
+
+// ---- log spectrum bars ----
+
+const TICKS = [63, 250, 1000, 4000, 16000];
+
+function spectrum(f: Frame) {
+  const { ctx, w, h, dt, palette: p, motion: m } = f;
+  header(f, [
+    "ARCHIVE_LOG // RAYS RANGE 40 HZ - 16 KHZ",
+    "RAYS RANGE 40 HZ - 16 KHZ",
+    "40 HZ - 16 KHZ",
+  ]);
 
   // Bars with falling peak caps.
   const count = w < 420 ? 24 : 40;
@@ -245,16 +258,21 @@ function spectrum(f: Frame) {
 
 // ---- oscilloscope trace ----
 
+/** Earlier traces left glowing behind the current one, and the time (s) between them. */
+const TRAILS = 3;
+const TRAIL_EVERY = 0.035;
+
+/** Follows the bass: jumps up when it hits harder than it has been, then falls back. */
+function punch(f: Frame) {
+  const { dt, levels: lv, motion: m } = f;
+  if (!dt) return (m.punch = 0); // reduced motion
+  m.bass += (lv.low - m.bass) * Math.min(1, dt * 2.5);
+  return (m.punch = Math.max(m.punch - dt * 4, Math.min(1, Math.max(0, lv.low - m.bass) * 5)));
+}
+
 function wave(f: Frame) {
-  const { ctx, w, h, palette: p, signal } = f;
-  const pad = 18;
-  label(
-    f,
-    ["SCOPE // WAVEFORM · TRIGGER RISING", "SCOPE // WAVEFORM", "SCOPE"],
-    pad,
-    22,
-    w - pad * 2,
-  );
+  const { ctx, w, h, dt, palette: p, signal, motion: m } = f;
+  header(f, ["SCOPE // WAVEFORM · TRIGGER RISING", "SCOPE // WAVEFORM", "SCOPE"]);
   const t = signal.time;
   // Trigger on the first rising zero crossing, so a steady tone stands still.
   const span = Math.floor(t.length / 2);
@@ -265,14 +283,24 @@ function wave(f: Frame) {
       break;
     }
   }
-  const top = 40;
+  const top = 48;
   const mid = top + (h - top - 16) / 2;
   const amp = (h - top - 24) / 2;
-  const x = (i: number) => pad + (i / (span - 1)) * (w - pad * 2);
-  const y = (i: number) => mid - ((t[start + i]! - 128) / 128) * amp;
+
+  // Overdriven, more so on a beat: quiet passages swing wide too, and tanh rounds off the
+  // loud ones before they leave the screen.
+  const hit = punch(f);
+  const drive = 1.7 + 1.5 * hit;
+  const trace = Array.from({ length: Math.ceil(span / 2) }, (_, k) =>
+    Math.tanh(((t[start + k * 2]! - 128) / 128) * drive),
+  );
+  const path = (points: number[]) => {
+    points.forEach((v, k) =>
+      ctx.lineTo(pad + (k / (points.length - 1)) * (w - pad * 2), mid - v * amp),
+    );
+  };
 
   // Centre line.
-  ctx.shadowBlur = 0;
   ctx.strokeStyle = p.ink;
   ctx.globalAlpha = 0.25;
   ctx.lineWidth = 1;
@@ -283,27 +311,39 @@ function wave(f: Frame) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Afterglow: the area under the trace in the second accent.
-  ctx.globalAlpha = 0.18;
+  // Afterglow: the area under the trace in the second accent, brighter on a beat.
+  ctx.globalAlpha = 0.18 + 0.16 * hit;
   ctx.fillStyle = p.b;
   ctx.beginPath();
-  ctx.moveTo(x(0), mid);
-  for (let i = 0; i < span; i += 2) ctx.lineTo(x(i), y(i));
-  ctx.lineTo(x(span - 1), mid);
+  ctx.moveTo(pad, mid);
+  path(trace);
+  ctx.lineTo(w - pad, mid);
   ctx.fill();
+
+  // Persistence: the last few traces, fading with age.
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = p.b;
+  ctx.lineWidth = 1.5;
+  m.trails.forEach((points, age) => {
+    ctx.globalAlpha = 0.45 * (1 - age / TRAILS);
+    ctx.beginPath();
+    path(points);
+    ctx.stroke();
+  });
+  m.trailAge += dt;
+  if (!dt) m.trails = [];
+  else if (m.trailAge >= TRAIL_EVERY) {
+    m.trailAge = 0;
+    m.trails = [trace, ...m.trails].slice(0, TRAILS);
+  }
 
   // The trace.
   ctx.globalAlpha = 1;
-  glow(f, p.a, 10);
+  glow(f, p.a, 10 + 12 * hit);
   ctx.strokeStyle = p.a;
-  ctx.lineWidth = 2;
-  ctx.lineJoin = "round";
+  ctx.lineWidth = 2 + 1.2 * hit;
   ctx.beginPath();
-  for (let i = 0; i < span; i += 2) {
-    if (i === 0) ctx.moveTo(x(i), y(i));
-    else ctx.lineTo(x(i), y(i));
-  }
+  path(trace);
   ctx.stroke();
   ctx.shadowBlur = 0;
 }
-

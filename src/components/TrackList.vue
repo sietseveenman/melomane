@@ -11,7 +11,6 @@ import { formatTime } from "@/format";
 import type { QueueSource } from "@/queue";
 import { playable, playList } from "@/stores/playback";
 import { toast } from "@/stores/toast";
-import { useDownloads } from "@/stores/downloads";
 import { usePlayer } from "@/stores/player";
 import { openTrackMenu } from "@/stores/trackMenu";
 import Cover from "./Cover.vue";
@@ -39,7 +38,6 @@ const {
 const emit = defineEmits<{ move: [from: number, to: number]; remove: [index: number] }>();
 
 const { state, current } = usePlayer();
-const { downloadingId } = useDownloads();
 /** Rows have a grip: playlist edit mode, or a reorderable list. */
 const sortable = computed(() => editable || reorderable);
 const isCurrent = (s: Song) =>
@@ -111,7 +109,6 @@ function play(i: number) {
         dragging: drag?.from === i,
         leaving: leaving.has(keys[i]!),
         unavailable: !editable && !playable(song),
-        'is-downloading': song.id === downloadingId,
       }"
       :style="sortable ? rowStyle(keys[i]!, i) : undefined"
       :role="editable ? undefined : 'button'"
@@ -187,6 +184,10 @@ function play(i: number) {
 .t {
   min-width: 0;
 }
+/* A block, or a long artist and album runs on under the switch. */
+.t .ellipsis {
+  display: block;
+}
 .editing .track-pill {
   cursor: default;
 }
@@ -198,6 +199,22 @@ function play(i: number) {
   justify-content: flex-end;
   width: 22px;
   flex-shrink: 0;
+}
+/* Phones: closer together, so the title keeps its room; the smallest drop the length. */
+@container dev (max-width: 480px) {
+  .track-pill {
+    gap: 8px;
+    padding-inline: 8px;
+  }
+  .num,
+  .grip {
+    width: 18px;
+  }
+}
+@container dev (max-width: 360px) {
+  .dur {
+    display: none;
+  }
 }
 .list.dragging .track-pill {
   transition: transform 0.18s ease;

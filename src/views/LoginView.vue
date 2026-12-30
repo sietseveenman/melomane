@@ -2,9 +2,12 @@
 import { ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { getLastServerUrl } from "@/api";
+import CrtInput from "@/components/CrtInput.vue";
+import Icon from "@/components/Icon.vue";
 import { describeError } from "@/errors";
 import { feedback } from "@/feedback";
 import { useSession } from "@/stores/session";
+import { release } from "@/release";
 
 const { login } = useSession();
 const router = useRouter();
@@ -13,14 +16,30 @@ const route = useRoute();
 const serverUrl = ref(getLastServerUrl() ?? import.meta.env.VITE_DEFAULT_SERVER_URL ?? "");
 const username = ref("");
 const password = ref("");
+const showPassword = ref(false);
 // Pre-checked when running as an installed app.
 const personal = ref(window.matchMedia("(display-mode: standalone)").matches);
 const busy = ref(false);
 const error = ref("");
 
-async function submit() {
+function flipShowPassword() {
+  showPassword.value = !showPassword.value;
+  feedback.toggle(showPassword.value);
+}
+
+/** What's still to be filled in. The server may be empty: that's the app's own address. */
+function missing() {
+  const fields = [!username.value && "username", !password.value && "password"].filter(Boolean);
+  return fields.length ? `Enter your ${fields.join(" and ")}.` : "";
+}
+
+async function submit(e: Event) {
+  error.value = missing();
+  if (error.value) {
+    (e.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>("input:invalid")?.focus();
+    return;
+  }
   busy.value = true;
-  error.value = "";
   try {
     await login({
       serverUrl: serverUrl.value,
@@ -41,41 +60,71 @@ async function submit() {
 
 <template>
   <div class="page login">
-    <div class="brand">
-      <div class="brand-mark"><span></span><span></span><span></span><span></span></div>
-      <div>
-        <div class="wordmark">melomane</div>
-        <div class="micro xs">personal DAP-PWA</div>
+    <!-- novalidate: the display shows what's missing, not the browser. -->
+    <form class="module" novalidate @submit.prevent="submit">
+      <div class="plate-head">
+        <div>
+          <div class="micro xs">Melomane // personal DAP-PWA</div>
+          <div class="micro xs">Model {{ release }}</div>
+        </div>
       </div>
-    </div>
-
-    <form class="module" @submit.prevent="submit">
-      <span class="micro ink">Log in</span>
-      <label class="lbl">
-        <span class="micro">Server</span>
-        <span class="field">
-          <input
+      <!-- What you type shows on a CRT display. -->
+      <div class="crt xs">
+        <div class="crt-screen" @input="error = ''">
+          <CrtInput
             v-model="serverUrl"
-            type="text"
+            label="Server"
             inputmode="url"
             autocomplete="url"
             autocapitalize="off"
             spellcheck="false"
             placeholder="music.example.com"
           />
-        </span>
-      </label>
-      <label class="lbl">
-        <span class="micro">Username</span>
-        <span class="field">
-          <input v-model="username" autocomplete="username" autocapitalize="off" required />
-        </span>
-      </label>
-      <label class="lbl">
-        <span class="micro">Password</span>
-        <span class="field">
-          <input v-model="password" type="password" autocomplete="current-password" required />
-        </span>
+          <CrtInput
+            v-model="username"
+            label="Username"
+            autocomplete="username"
+            autocapitalize="off"
+            spellcheck="false"
+            required
+          />
+          <CrtInput
+            v-model="password"
+            label="Password"
+            :type="showPassword ? 'text' : 'password'"
+            autocomplete="current-password"
+            autocapitalize="off"
+            spellcheck="false"
+            required
+          >
+            <!-- A shortcut to the switch below, which is there for keyboards and screen readers.
+                 Pressing it leaves the focus in the field. -->
+            <button
+              type="button"
+              class="reveal ph"
+              tabindex="-1"
+              aria-hidden="true"
+              data-sfx="off"
+              @mousedown.prevent
+              @click="flipShowPassword"
+            >
+              <Icon :name="!showPassword ? 'eyeOff' : 'eye'" :size="18" />
+            </button>
+          </CrtInput>
+          <!-- Always there, so the display keeps its height when an error appears. -->
+          <p class="error micro ph" role="alert">{{ error }}</p>
+        </div>
+      </div>
+      <label class="show">
+        <input
+          v-model="showPassword"
+          type="checkbox"
+          role="switch"
+          class="switch sm"
+          :class="{ 'is-on': showPassword }"
+          @change="feedback.toggle(showPassword)"
+        />
+        <span class="micro xs">Show password</span>
       </label>
       <label class="check">
         <span>
@@ -92,7 +141,6 @@ async function submit() {
           @change="feedback.toggle(personal)"
         />
       </label>
-      <p v-if="error" class="micro hot">{{ error }}</p>
       <button class="pill hero" :disabled="busy">{{ busy ? "Connecting…" : "Log in" }}</button>
     </form>
   </div>
@@ -104,14 +152,34 @@ async function submit() {
   justify-content: center;
   min-height: 100%;
 }
-.lbl {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+/* A key as tall as its line, for thumbs; the padding puts the icon level with the text. */
+.reveal {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  margin-top: -14px;
+  padding: 8px 14px 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
 }
-.field input {
-  flex: 1;
-  min-width: 0;
+/* Red in every theme, glow included. Room for two lines; a longer message makes it grow. */
+.error {
+  --phosphor: #ff5247;
+  box-sizing: content-box;
+  min-height: 2lh;
+  margin: 0;
+  padding: 10px 14px 12px;
+  line-height: 1.4;
+  cursor: default;
+}
+.show {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 10px;
+  padding: 0 14px;
+  cursor: pointer;
 }
 .check {
   display: flex;
@@ -125,12 +193,12 @@ async function submit() {
   display: block;
   font-size: 13px;
 }
-.check .switch {
+.switch {
   appearance: none;
   margin: 0;
 }
-.check .switch:focus-visible {
-  outline: 2px solid var(--hero);
+.switch:focus-visible {
+  outline: 2px solid var(--hero-mark);
   outline-offset: 2px;
 }
 </style>

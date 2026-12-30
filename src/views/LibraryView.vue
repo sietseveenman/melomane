@@ -8,6 +8,7 @@ import { useRoute, useRouter } from "vue-router";
 import type { Album, ArtistIndex, Playlist, SearchResult3, Song } from "@/api";
 import { answer, onDevice } from "@/catalog";
 import Cover from "@/components/Cover.vue";
+import CrtCaret from "@/components/CrtCaret.vue";
 import DownloadStatus from "@/components/DownloadStatus.vue";
 import Icon from "@/components/Icon.vue";
 import Tile from "@/components/Tile.vue";
@@ -27,7 +28,7 @@ const FILTERS: Filter[] = ["albums", "artists", "playlists"];
 
 const route = useRoute();
 const router = useRouter();
-const { enabled: canDownload, pins, downloadingId, isStored } = useDownloads();
+const { enabled: canDownload, pins, isStored } = useDownloads();
 const hasDownloads = computed(() => canDownload.value && pins.value.length > 0);
 const searchInput = ref<HTMLInputElement>();
 useSearchFocus(searchInput);
@@ -148,19 +149,31 @@ const emptyDevice = computed(() => {
   if (query.value || shown[filter.value].value?.length) return undefined;
   return `No downloaded ${filter.value}`;
 });
-const noResults = computed(
-  () =>
-    results.value &&
-    !results.value.song.length &&
-    !results.value.album.length &&
-    !results.value.artist.length &&
-    !matchingPlaylists.value.length,
-);
 const error = computed(
   () => albums.error.value ?? artists.error.value ?? playlists.error.value ?? search.error.value,
 );
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
+/** The search display's second line: what's shown below it, or why there's nothing. */
+const readout = computed(() => {
+  if (error.value) return error.value;
+  if (emptyDevice.value) return emptyDevice.value;
+  if (query.value) {
+    const r = results.value;
+    if (!r) return "Searching…";
+    const found = r.song.length + r.album.length + r.artist.length + matchingPlaylists.value.length;
+    if (found) return plural(found, "match", "matches");
+    return `No ${onlyDownloaded.value ? "downloaded " : ""}match for “${query.value}”`;
+  }
+  const list = { albums, artists, playlists }[filter.value];
+  if (!device.value && !list.data.value) return "Loading…";
+  const shown = { albums: shownAlbums, artists: allArtists, playlists: sortedPlaylists };
+  return plural(shown[filter.value].value?.length ?? 0, filter.value.slice(0, -1));
+});
+function clearSearch() {
+  input.value = "";
+  searchInput.value?.focus();
+}
 async function newPlaylist() {
   const id = await promptNewPlaylist();
   if (id) await router.push(`/playlist/${id}`);
@@ -171,38 +184,39 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
 
 <template>
   <div class="page">
-    <div class="lib-head">
-      <div class="title-row">
-        <div>
-          <div class="micro">Search your library</div>
-          <h1 class="title-xl">Library</h1>
-        </div>
-        <div class="chips head-actions">
-          <RouterLink v-if="hasDownloads" to="/downloads" class="pill">
-            <Icon name="download" :size="14" /> Show downloads
-          </RouterLink>
-          <button class="pill" @click="shuffleLibrary">
-            <Icon name="shuffle" :size="14" /> Shuffle all
-          </button>
+    <div class="module deck">
+      <!-- The search display: what you type, and below it what the library answers. -->
+      <div class="crt">
+        <div class="crt-screen search">
+          <label class="prompt">
+            <Icon name="search" :size="20" class="ph" />
+            <input
+              ref="searchInput"
+              v-model="input"
+              class="crt-input ph"
+              type="search"
+              placeholder="Search library"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              enterkeyhint="search"
+              aria-label="Search songs, albums, artists and playlists"
+            />
+            <CrtCaret :field="searchInput" :text="input" />
+            <button v-if="input" type="button" class="crt-tab" @click="clearSearch">Clear</button>
+          </label>
+          <div class="readout">
+            <span class="crt-num" :class="error ? 'ph2' : 'ph'" role="status">{{ readout }}</span>
+            <span v-if="onlyDownloaded" class="micro xs">On this device</span>
+          </div>
         </div>
       </div>
-      <label class="field lg">
-        <Icon name="search" :size="17" />
-        <input
-          ref="searchInput"
-          v-model="input"
-          type="search"
-          placeholder="Songs, albums, artists, playlists"
-          autocomplete="off"
-          aria-label="Search the library"
-        />
-      </label>
-      <div v-if="!query || hasDownloads" class="chip-row">
+      <div class="chip-row">
         <div v-if="!query" class="chips" role="tablist">
           <button
             v-for="f in FILTERS"
             :key="f"
-            class="pill"
+            class="pill sm"
             role="tab"
             :aria-selected="filter === f"
             :class="{ 'is-on': filter === f }"
@@ -211,7 +225,26 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
             {{ f[0]!.toUpperCase() + f.slice(1) }}
           </button>
         </div>
-        <button v-if="!query && filter === 'playlists'" class="pill new" @click="newPlaylist">
+        <div
+          v-if="!query && filter !== 'artists'"
+          class="seg sort"
+          :style="{ '--i': sort === 'az' ? 0 : 1 }"
+        >
+          <i class="puck"></i>
+          <button :class="{ 'is-on': sort === 'az' }" @click="setQuery({ sort: undefined })">
+            A–Z
+          </button>
+          <button :class="{ 'is-on': sort === 'newest' }" @click="setQuery({ sort: 'newest' })">
+            Newest
+          </button>
+        </div>
+        <button class="pill sm" @click="shuffleLibrary">
+          <Icon name="shuffle" :size="14" /> Shuffle all
+        </button>
+        <RouterLink v-if="hasDownloads" to="/downloads" class="pill sm">
+          <Icon name="download" :size="14" /> Show downloads
+        </RouterLink>
+        <button v-if="!query && filter === 'playlists'" class="pill sm" @click="newPlaylist">
           <Icon name="plus" :size="14" /> New playlist
         </button>
         <label v-if="hasDownloads" class="only">
@@ -226,76 +259,56 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
             @change="feedback.toggle(($event.target as HTMLInputElement).checked)"
           />
         </label>
-        <div
-          v-if="!query && filter !== 'artists'"
-          class="seg sort"
-          :style="{ '--i': sort === 'az' ? 0 : 1 }"
-        >
-          <i class="puck"></i>
-          <button :class="{ 'is-on': sort === 'az' }" @click="setQuery({ sort: undefined })">
-            A–Z
-          </button>
-          <button :class="{ 'is-on': sort === 'newest' }" @click="setQuery({ sort: 'newest' })">
-            Newest
-          </button>
+      </div>
+
+      <!-- Browse: on the console, which is their title and keys. -->
+      <template v-if="!query">
+        <div v-if="filter === 'albums'" class="grid-albums">
+          <Tile
+            v-for="a in shownAlbums"
+            :key="a.id"
+            :to="`/album/${a.id}`"
+            :cover="a.coverArt"
+            :title="a.name"
+            :sub="albumSub(a)"
+            :favorite="a"
+          />
         </div>
-      </div>
+        <div v-else-if="filter === 'artists'" class="grid-albums">
+          <Tile
+            v-for="a in allArtists"
+            :key="a.id"
+            :to="`/artist/${a.id}`"
+            :cover="a.coverArt"
+            :title="a.name"
+            :sub="a.albumCount === undefined ? undefined : plural(a.albumCount, 'album')"
+            round
+          />
+        </div>
+        <div v-else class="grid-albums">
+          <Tile
+            v-for="p in sortedPlaylists"
+            :key="p.id"
+            :to="`/playlist/${p.id}`"
+            :cover="p.coverArt"
+            :title="p.name"
+            :sub="playlistSub(p)"
+          />
+        </div>
+      </template>
     </div>
-
-    <p v-if="error" class="micro hot">{{ error }}</p>
-
-    <div v-if="emptyDevice" class="well empty">
-      <span class="micro">{{ emptyDevice }}</span>
-    </div>
-
-    <!-- Browse -->
-    <template v-if="!query">
-      <div v-if="filter === 'albums'" class="grid-albums">
-        <Tile
-          v-for="a in shownAlbums"
-          :key="a.id"
-          :to="`/album/${a.id}`"
-          :cover="a.coverArt"
-          :title="a.name"
-          :sub="albumSub(a)"
-          :favorite="a"
-        />
-      </div>
-      <div v-else-if="filter === 'artists'" class="artist-grid">
-        <Tile
-          v-for="a in allArtists"
-          :key="a.id"
-          :to="`/artist/${a.id}`"
-          :cover="a.coverArt"
-          :title="a.name"
-          :sub="a.albumCount === undefined ? undefined : plural(a.albumCount, 'album')"
-          round
-        />
-      </div>
-      <div v-else class="grid-albums">
-        <Tile
-          v-for="p in sortedPlaylists"
-          :key="p.id"
-          :to="`/playlist/${p.id}`"
-          :cover="p.coverArt"
-          :title="p.name"
-          :sub="playlistSub(p)"
-        />
-      </div>
-    </template>
 
     <!-- Search -->
-    <template v-else-if="results">
-      <section v-if="results.song.length" class="group">
-        <div class="section-head">
+    <template v-if="query && results">
+      <section v-if="results.song.length" class="module">
+        <div class="plate-head">
           <span class="micro ink">Songs</span><span class="micro">{{ results.song.length }}</span>
         </div>
-        <div class="result-songs">
+        <div class="list result-songs">
           <div
             v-for="s in results.song"
             :key="s.id"
             class="track-pill"
-            :class="{ 'is-downloading': s.id === downloadingId }"
             role="button"
             tabindex="0"
             @click="playSong(s)"
@@ -318,8 +331,8 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
           </div>
         </div>
       </section>
-      <section v-if="results.album.length" class="group">
-        <div class="section-head">
+      <section v-if="results.album.length" class="module">
+        <div class="plate-head">
           <span class="micro ink">Albums</span><span class="micro">{{ results.album.length }}</span>
         </div>
         <div class="grid-albums">
@@ -334,12 +347,12 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
           />
         </div>
       </section>
-      <section v-if="results.artist.length" class="group">
-        <div class="section-head">
+      <section v-if="results.artist.length" class="module">
+        <div class="plate-head">
           <span class="micro ink">Artists</span
           ><span class="micro">{{ results.artist.length }}</span>
         </div>
-        <div class="artist-grid">
+        <div class="grid-albums">
           <Tile
             v-for="a in results.artist"
             :key="a.id"
@@ -350,8 +363,8 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
           />
         </div>
       </section>
-      <section v-if="matchingPlaylists.length" class="group">
-        <div class="section-head">
+      <section v-if="matchingPlaylists.length" class="module">
+        <div class="plate-head">
           <span class="micro ink">Playlists</span>
           <span class="micro">{{ matchingPlaylists.length }}</span>
         </div>
@@ -366,47 +379,67 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
           />
         </div>
       </section>
-      <div v-if="noResults" class="well empty">
-        <span class="micro"
-          >No {{ onlyDownloaded ? "downloaded " : "" }}match for “{{ query }}”</span
-        >
-      </div>
     </template>
   </div>
 </template>
 
 <style scoped>
-.lib-head {
+.search {
   display: flex;
   flex-direction: column;
-  gap: 14px;
 }
-.title-row {
+.search:focus-within {
+  border-color: var(--phosphor);
+}
+.prompt {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 14px;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  padding: 0 14px;
+  cursor: text;
 }
-.head-actions {
-  justify-content: flex-end;
+.prompt > :not(input) {
+  flex: none;
 }
-.field input {
+.crt-input {
   flex: 1;
   min-width: 0;
+  appearance: none;
+}
+/* Unlit: no glow of its own, so it stays sharp. */
+.crt-input::placeholder {
+  text-shadow: none;
+}
+/* The Clear key does this. */
+.crt-input::-webkit-search-cancel-button {
+  display: none;
+}
+.readout {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 14px 10px;
+  border-top: 1px dashed color-mix(in srgb, var(--phosphor) 25%, transparent);
+  text-transform: uppercase;
+}
+.readout > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.readout > .micro {
+  flex: none;
 }
 .chip-row {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 /* Puck under the active option: options are equal width (grid 1fr). */
 .sort {
   min-width: 190px;
-}
-.new {
-  margin-left: auto;
 }
 .only {
   display: flex;
@@ -415,28 +448,17 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
   margin-left: auto;
   cursor: pointer;
 }
-.new + .only {
-  margin-left: 0;
-}
 .only .switch {
   appearance: none;
   margin: 0;
 }
 .only .switch:focus-visible {
-  outline: 2px solid var(--hero);
+  outline: 2px solid var(--hero-mark);
   outline-offset: 2px;
 }
 .sort .puck {
   left: calc(4px + var(--i) * (100% - 8px) / 2);
   width: calc((100% - 8px) / 2);
-}
-.group + .group {
-  margin-top: 26px;
-}
-.artist-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 16px;
 }
 .result-songs {
   display: grid;
@@ -460,9 +482,5 @@ const playSong = (s: Song) => s.albumId && playAlbum(s.albumId, s.id);
 .more {
   border: 0;
   background: none;
-}
-.empty {
-  padding: 28px;
-  text-align: center;
 }
 </style>

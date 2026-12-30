@@ -6,7 +6,7 @@
 // playback. Created on the first gesture (browsers only let a context start from one), and
 // suspended when idle or hidden so the audio hardware can sleep; the next click resumes it.
 
-import { type Burst, BURSTS, NOISE_VARIANTS, type Voice } from "./voices";
+import { type Burst, BURSTS, NOISE_VARIANTS, type Rub, RUB_Q, type Voice } from "./voices";
 
 /** Suspend the context after this long without a click. */
 const IDLE_MS = 20_000;
@@ -17,6 +17,9 @@ let master: GainNode | undefined;
 let volume = 1;
 let bursts: Record<Burst, AudioBuffer[]> | undefined;
 let idle: ReturnType<typeof setTimeout> | undefined;
+/** The rub playing now, if any, and the noise it loops. */
+let rubbing: { src: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode } | undefined;
+let rubNoise: AudioBuffer | undefined;
 
 /** Decaying white-noise bursts of each kind, made once and reused by every click. */
 function makeBursts(ac: AudioContext) {
@@ -102,4 +105,62 @@ export function play(v: Voice) {
     osc.start(t);
     osc.stop(t + decay + 0.004);
   }
+}
+
+/** How quickly (s, time constant) a rub follows the hand, and dies away once it stops. */
+const RUB_ATTACK = 0.012;
+const RUB_RELEASE = 0.03;
+/** A rub not renewed for this long (s) fades: longer than the gap between pointer moves. */
+const RUB_HOLD = 0.05;
+
+/** A second of noise whose level wavers, like a handle on a not quite smooth slot; it loops. */
+function makeRubNoise(ac: AudioContext) {
+  const buf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+  const data = buf.getChannelData(0);
+  const grains = Array.from({ length: 70 }, () => 0.45 + Math.random() * 0.55);
+  for (let i = 0; i < data.length; i++) {
+    const at = (i / data.length) * grains.length;
+    const a = grains[Math.floor(at)]!;
+    const b = grains[(Math.floor(at) + 1) % grains.length]!;
+    data[i] = (Math.random() * 2 - 1) * (a + (b - a) * (at % 1));
+  }
+  return buf;
+}
+
+/**
+ * Starts the rub, or bends the one playing towards `v`. Call on every move; it fades and
+ * stops by itself when the calls do, so a hand holding still is silent and nothing has to
+ * say that the drag ended.
+ */
+export function rub(v: Rub) {
+  const ac = context();
+  if (!ac || !master) return;
+  const t = ac.currentTime;
+
+  if (!rubbing) {
+    const src = ac.createBufferSource();
+    src.buffer = rubNoise ??= makeRubNoise(ac);
+    src.loop = true;
+    const filter = ac.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = v.freq;
+    filter.Q.value = RUB_Q;
+    const gain = ac.createGain();
+    gain.gain.value = 0;
+    src.connect(filter).connect(gain).connect(master);
+    src.start(t, Math.random());
+    src.onended = () => {
+      gain.disconnect();
+      if (rubbing?.src === src) rubbing = undefined;
+    };
+    rubbing = { src, filter, gain };
+  }
+
+  const { src, filter, gain } = rubbing;
+  filter.frequency.setTargetAtTime(v.freq, t, RUB_ATTACK);
+  gain.gain.cancelScheduledValues(t);
+  gain.gain.setTargetAtTime(v.gain, t, RUB_ATTACK);
+  gain.gain.setTargetAtTime(0, t + RUB_HOLD, RUB_RELEASE);
+  // Each call moves the stop further out; ten time constants on, it's long silent.
+  src.stop(t + RUB_HOLD + RUB_RELEASE * 10);
 }

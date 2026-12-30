@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // Now playing's CRT display: a spectrum analyser, drawn from the playing audio (src/audio/analyser.ts). Where the audio can't
 // be read (Safari, a server without CORS) it simulates a signal and says so ("Sim").
-// Slots: `head` for the header's right side, the default one for a strip at the top of
-// the screen, above the spectrum (the playing track). `demo` (Settings' theme preview)
+// Slots: `cell` for the last readout cell (the signal's source unless filled), the default
+// one for a strip at the top of the screen, above the spectrum (the playing track). `demo` (Settings' theme preview)
 // simulates a signal while nothing plays, so the preview moves. `minimal` drops the
-// visualizer tabs and the readout cells: just the screen.
-import { onBeforeUnmount, onMounted, ref } from "vue";
+// readout cells: just the screen. Clicking the drawing switches between bars and wave.
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { tapPlayback, usePlayer } from "@/stores/player";
 import { useSettings } from "@/stores/settings";
 import {
@@ -27,7 +27,9 @@ const props = defineProps<{ demo?: boolean; minimal?: boolean }>();
 
 const { state } = usePlayer();
 const { visualizer } = useSettings();
-const visualizerLabel = { bars: "Bars", wave: "Wave" } as const;
+const nextVisualizer = computed(
+  () => VISUALIZERS[(VISUALIZERS.indexOf(visualizer.value) + 1) % VISUALIZERS.length]!,
+);
 
 type Source = "live" | "sim" | "off";
 const canvas = ref<HTMLCanvasElement>();
@@ -161,25 +163,17 @@ onBeforeUnmount(() => stop());
 
 <template>
   <div class="crt scope">
-    <div v-if="!minimal" class="crt-head">
-      <div class="crt-tabs" role="radiogroup" aria-label="Visualizer">
-        <button
-          v-for="v in VISUALIZERS"
-          :key="v"
-          role="radio"
-          class="crt-tab"
-          :class="{ 'is-on': visualizer === v }"
-          :aria-checked="visualizer === v"
-          @click="visualizer = v"
-        >
-          {{ visualizerLabel[v] }}
-        </button>
-      </div>
-      <slot name="head" />
-    </div>
     <div class="crt-screen screen">
       <slot />
-      <canvas ref="canvas" role="img" aria-label="Audio visualizer"></canvas>
+      <button
+        type="button"
+        class="view"
+        :aria-label="`Audio visualizer: ${visualizer}. Switch to ${nextVisualizer}`"
+        :title="`Switch to ${nextVisualizer}`"
+        @click="visualizer = nextVisualizer"
+      >
+        <canvas ref="canvas"></canvas>
+      </button>
     </div>
 
     <div v-if="!minimal" class="crt-cells">
@@ -197,10 +191,12 @@ onBeforeUnmount(() => stop());
           {{ pct(readout.levels.low) }}/{{ pct(readout.levels.mid) }}/{{ pct(readout.levels.high) }}
         </b>
       </div>
-      <div class="crt-cell">
-        <span class="micro xs">Signal</span>
-        <b class="ph">{{ signalLabel[readout.source] }}</b>
-      </div>
+      <slot name="cell">
+        <div class="crt-cell">
+          <span class="micro xs">Signal</span>
+          <b class="ph">{{ signalLabel[readout.source] }}</b>
+        </div>
+      </slot>
     </div>
   </div>
 </template>
@@ -216,9 +212,24 @@ onBeforeUnmount(() => stop());
   flex-direction: column;
   height: 280px;
 }
-.screen canvas {
+/* The drawing, all of it a button. */
+.view {
+  position: relative;
   flex: 1;
   min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.view:focus-visible {
+  outline: 2px solid var(--phosphor);
+  outline-offset: -3px;
+  border-radius: calc(12px * var(--r));
+}
+.view canvas {
+  position: absolute;
+  inset: 0;
 }
 .crt-cell b {
   font-variant-numeric: tabular-nums;

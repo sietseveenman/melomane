@@ -3,12 +3,15 @@ import {
   crossesDetent,
   DETENTS,
   detentVoice,
+  endStopVoice,
   isKeyKind,
   KEY_PITCH,
   KEY_UP_LEVEL,
   keyUpVoice,
   keyVoice,
   NOISE_VARIANTS,
+  reachesEnd,
+  rubVoice,
   snapVoice,
   toggleVoice,
   type Voice,
@@ -27,6 +30,19 @@ describe("crossesDetent", () => {
   });
   it("clicks on every wheel and arrow-key step (0.05)", () => {
     for (let v = 0; v <= 0.95; v += 0.05) expect(crossesDetent(v, v + 0.05)).toBe(true);
+  });
+});
+
+describe("reachesEnd", () => {
+  it("is true arriving at either end, even a rounding error short of it", () => {
+    expect(reachesEnd(0.9, 1)).toBe(true);
+    expect(reachesEnd(0.1, 0)).toBe(true);
+    expect(reachesEnd(0.9, 1 - 1e-9)).toBe(true);
+  });
+  it("is false on the way, leaving an end, or settling against it", () => {
+    expect(reachesEnd(0.5, 0.9)).toBe(false);
+    expect(reachesEnd(1, 0.9)).toBe(false);
+    expect(reachesEnd(1 - 1e-9, 1)).toBe(false);
   });
 });
 
@@ -90,6 +106,18 @@ describe("voices", () => {
     expect(up.gain).toBeCloseTo(down.gain * KEY_UP_LEVEL);
     expect(up.thud!.gain).toBeCloseTo(down.thud!.gain * KEY_UP_LEVEL);
     expect(up.freq).toBeGreaterThan(down.freq);
+  });
+  it("rub: silent at rest, louder and brighter with speed, up to a limit", () => {
+    expect(rubVoice(0).gain).toBe(0);
+    expect(rubVoice(1).gain).toBeGreaterThan(rubVoice(0.1).gain);
+    expect(rubVoice(1).freq).toBeGreaterThan(rubVoice(0.1).freq);
+    expect(rubVoice(100)).toEqual(rubVoice(10));
+  });
+  it("knock harder at a slider's end the faster it arrives, but always audibly", () => {
+    const [slow, fast] = [endStopVoice(0.05, fixed(0.5)), endStopVoice(5, fixed(0.5))];
+    expect(slow.gain).toBeGreaterThan(0);
+    expect(fast.gain).toBeGreaterThan(slow.gain);
+    expect(fast.thud!.gain).toBeGreaterThan(slow.thud!.gain);
   });
   it("key kinds come from data-sfx, nothing else", () => {
     for (const k of ["standard", "accent", "transport"]) expect(isKeyKind(k)).toBe(true);
