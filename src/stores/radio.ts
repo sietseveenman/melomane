@@ -12,8 +12,11 @@ import { computed, ref, shallowRef, watch } from "vue";
 import type { RadioStation } from "@/api";
 import { canTap, tapAudio } from "@/audio/analyser";
 import { feedback } from "@/feedback";
+import { fetchTitle, songTitle } from "@/radio/icy";
 import { createRadio, isOn, SIGNAL } from "@/radio/radio";
+import { createTitles } from "@/radio/titles";
 import { musicSession, radioSession } from "./mediaSession";
+import { useNetwork } from "./network";
 import { usePlayer } from "./player";
 import { useSession } from "./session";
 import { radioElement } from "./sound";
@@ -57,6 +60,27 @@ watch(
   () => (searching.value ? playerState.value.volume : 0),
   (level) => feedback.hiss(level),
 );
+
+// --- The song title ---------------------------------------------------------------------
+
+const { cellular } = useNetwork();
+/** As the station sends it, usually "Artist - Title"; few stations let the app read it. */
+const streamTitle = ref<string>();
+const titles = createTitles({
+  read: fetchTitle,
+  onTitle: (title) => (streamTitle.value = title),
+  // 16 to 64 kB each time, which adds up on mobile data.
+  interval: () => (cellular.value ? 60_000 : 30_000),
+});
+watch(
+  () =>
+    [
+      on.value ? station.value?.streamUrl : undefined,
+      state.value.status === "live" && !state.value.plain,
+    ] as const,
+  ([url, readable]) => titles.follow(url, readable),
+);
+const song = computed(() => songTitle(streamTitle.value, station.value?.name ?? ""));
 
 // --- One source at a time ------------------------------------------------------------
 
@@ -105,13 +129,13 @@ if (radioSession) {
     }
   }
   watch(
-    station,
-    (s) => {
+    [station, song],
+    ([s, title]) => {
       const art = s?.coverArt && client.value?.coverArtUrl(s.coverArt, 512);
       media.metadata = s
         ? new MediaMetadata({
-            title: s.name,
-            artist: "Radio",
+            title: title ?? s.name,
+            artist: title ? s.name : "Radio",
             artwork: art ? [{ src: art, sizes: "512x512" }] : [],
           })
         : null;
@@ -174,6 +198,7 @@ export function useRadio() {
     on,
     searching,
     signal,
+    song,
     visualized,
     bypassed,
     active: computed(() => active.value && !!station.value),

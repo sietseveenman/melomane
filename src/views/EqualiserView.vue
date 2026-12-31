@@ -7,6 +7,7 @@ import Icon from "@/components/Icon.vue";
 import Knob from "@/components/Knob.vue";
 import Scope from "@/components/now/Scope.vue";
 import Slider from "@/components/Slider.vue";
+import Ticker from "@/components/Ticker.vue";
 import { feedback } from "@/feedback";
 import {
   EQ_BANDS,
@@ -25,7 +26,7 @@ import { useSettings } from "@/stores/settings";
 
 const { equaliser, mono, balance, trim } = useSettings();
 const { player, state, current } = usePlayer();
-const { active: radioActive, station, signal, visualized, bypassed } = useRadio();
+const { active: radioActive, station, signal, song, visualized, bypassed } = useRadio();
 
 const eqPresets = Object.keys(EQ_PRESETS);
 const eqName = computed(() => eqPreset(equaliser.value.gains));
@@ -197,7 +198,7 @@ function toggleEq(on: boolean) {
             <span v-else class="no-cover ph"><Icon name="radio" :size="20" /></span>
             <span class="txt">
               <b class="ellipsis">{{ station.name }}</b>
-              <span class="s ellipsis">{{ hostOf(station) }}</span>
+              <Ticker class="s" :text="song ?? hostOf(station)" />
             </span>
           </div>
           <template #cell>

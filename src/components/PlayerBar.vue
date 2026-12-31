@@ -33,6 +33,7 @@ import Knob from "./Knob.vue";
 import PowerKnob from "./PowerKnob.vue";
 import Slider from "./Slider.vue";
 import StationScope from "./StationScope.vue";
+import Ticker from "./Ticker.vue";
 
 const { player, state, current, progress, quality } = usePlayer();
 const pressed = usePressedKey();
@@ -44,6 +45,7 @@ const {
   station,
   state: radioState,
   signal,
+  song,
   visualized,
   powered,
 } = useRadio();
@@ -158,7 +160,7 @@ const subtitle = computed(() =>
       <template v-if="radioActive && station">
         <div class="meta">
           <b class="ellipsis title">{{ station.name }}</b>
-          <span class="micro xs ellipsis">{{ radioState.error ?? `Radio · ${signal}` }}</span>
+          <Ticker class="micro xs" :text="radioState.error ?? song ?? `Radio · ${signal}`" />
         </div>
         <Icon name="forward" :size="16" class="go" aria-hidden="true" />
         <div class="keys" @click.stop @keydown.enter.stop>
@@ -214,7 +216,7 @@ const subtitle = computed(() =>
       <div class="np" role="button" tabindex="0" @click="open()" @keydown.enter="open()">
         <div class="meta">
           <b class="ellipsis title">{{ station.name }}</b>
-          <span class="micro xs ellipsis">{{ radioState.error ?? hostOf(station) }}</span>
+          <Ticker class="micro xs" :text="radioState.error ?? song ?? hostOf(station)" />
         </div>
       </div>
       <PowerKnob v-model="powered" small />

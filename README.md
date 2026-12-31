@@ -23,7 +23,9 @@ and laptops. And you can downoad albums, playlists and songs to keep listening w
 - Queue with shuffle, repeat and reordering; _Keep playing_ adds similar songs when the queue runs
   out (Navidrome needs an agent such as Last.fm for similar songs; without one it picks by genre).
   A queue played from Downloads starts over instead, reshuffled
-- 8-band equaliser with presets, trim, mono and balance
+- Internet radio: the server's stations on a receiver with a tuning knob, with the song title and
+  visualizer where the station allows it. Admins can add, test, edit and delete stations
+- 8-band equaliser with presets, trim, mono and balance, for music and radio
 - ReplayGain volume levelling (track or album)
 - Stream and download quality per device (the server transcodes)
 - Lock screen and media key controls (Media Session)
@@ -71,6 +73,7 @@ src/
   catalog/      offline catalog
   offline/      downloaded audio (OPFS/IndexedDB), pins, pending server actions
   queue/        play queue model
+  radio/        live stream engine, song titles, station checks
   sync/         cross-device play queue
   favorites/ history/ color/ theme/ feedback/
   stores/       reactive state around the modules above

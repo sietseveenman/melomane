@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Radio: a receiver for the server's internet radio stations. The CRT shows the tuned
-// station with a visualizer, a tuning scale with a mark per station, and the list; the tuning
+// station with its song and a visualizer, a tuning scale with a mark per station, and the list; the tuning
 // knob clicks from station to station, and another switches it on and off. Above them the
 // equaliser's switch, and the way to its page. Admins can add stations and edit them. Playing is up to src/stores/radio.ts, changing to src/stores/stations.ts.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
@@ -10,6 +10,7 @@ import Icon from "@/components/Icon.vue";
 import Knob from "@/components/Knob.vue";
 import PowerKnob from "@/components/PowerKnob.vue";
 import PhosphorCover from "@/components/home/PhosphorCover.vue";
+import Ticker from "@/components/Ticker.vue";
 import ScopeView from "@/components/now/ScopeView.vue";
 import StationForm from "@/components/StationForm.vue";
 import { useApi } from "@/composables/useApi";
@@ -33,6 +34,7 @@ const {
   on,
   searching,
   signal,
+  song,
   visualized,
   bypassed,
   powered,
@@ -170,7 +172,8 @@ watch([index, stations], async () => {
               <h1 class="name ph ellipsis" :class="{ dim: !on }">
                 {{ station?.name ?? "No station" }}
               </h1>
-              <span class="sub ellipsis">
+              <Ticker v-if="song" class="song" :text="song" />
+              <span v-else class="sub ellipsis">
                 {{ state.error ?? (station ? hostOf(station) : "----") }}
               </span>
             </span>
@@ -326,6 +329,9 @@ watch([index, stations], async () => {
 .tuned.visualized {
   padding: 14px 0 0 16px;
 }
+.tuned.visualized .txt {
+  margin-right: 16px;
+}
 /* The visualizer: a strip under the name, beside it where there's room. */
 .signal {
   grid-column: 1 / -1;
@@ -352,6 +358,13 @@ watch([index, stations], async () => {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #8f8b80;
+}
+/* As high as the line it takes the place of. */
+.song {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  color: #e8e4d8;
 }
 
 /* ---- tuning scale: fine ticks, a longer mark per station, and the needle ---- */
