@@ -69,6 +69,12 @@ export interface Rub {
   gain: number;
 }
 
+/**
+ * The hiss of a radio between stations, for as long as it searches: wide-band noise whose
+ * colour drifts. Quiet: about -43 dBFS at the mid sound level, well under any music.
+ */
+export const HISS = { freq: 2100, drift: 700, driftHz: 0.6, q: 0.5, gain: 0.02 } as const;
+
 /** The rub's bandpass Q: wide, so it's a soft hiss without a pitch of its own. */
 export const RUB_Q = 0.8;
 /** The speed (px/ms) at which the rub is at its loudest and brightest. */

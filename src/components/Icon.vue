@@ -29,6 +29,8 @@ const PATHS = {
   album: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/>',
   down: '<polyline points="6 9 12 15 18 9"/>',
   plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+  pencil:
+    '<path d="M4 20l1.2-4.8L16.4 4a2 2 0 0 1 2.8 0l.8.8a2 2 0 0 1 0 2.8L8.8 18.8z"/><line x1="14" y1="6.4" x2="17.6" y2="10"/>',
   close: '<line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>',
   grip: '<circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/>',
   // An aerial on a set, with a speaker and a tuning dial.

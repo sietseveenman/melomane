@@ -10,6 +10,7 @@ import ScrollThumb from "@/components/ScrollThumb.vue";
 import TrackMenu from "@/components/TrackMenu.vue";
 import { closeDialog, useDialog } from "@/stores/dialog";
 import { usePlayer } from "@/stores/player";
+import { useRadio } from "@/stores/radio";
 import { useSession } from "@/stores/session";
 import { useTheme } from "@/stores/theme";
 import { useToast } from "@/stores/toast";
@@ -19,6 +20,7 @@ import { closeTrackMenu, useTrackMenu } from "@/stores/trackMenu";
 
 const { isLoggedIn } = useSession();
 const { player, state, current } = usePlayer();
+const radioActive = useRadio().active;
 const { message, visible } = useToast();
 const router = useRouter();
 const route = useRoute();
@@ -27,7 +29,7 @@ const theme = useTheme();
 const trackMenu = useTrackMenu();
 const { keyboardShortcuts } = useSettings();
 
-// LEDs and the play/pause icon in tactile.css key off html.is-playing.
+// The playing song's LED (tactile.css) keys off html.is-playing: the music, not the radio.
 watchEffect(() => document.documentElement.classList.toggle("is-playing", state.value.playing));
 
 // The record's speed (0..1; ramps with the turntable setting) as --playback-speed, and
@@ -114,7 +116,7 @@ installKeyboardShortcuts({
   </svg>
   <div class="film-grain" aria-hidden="true"></div>
 
-  <div class="device" :class="{ 'has-player': current && route.name !== 'now' }">
+  <div class="device" :class="{ 'has-player': radioActive || (current && route.name !== 'now') }">
     <main ref="scroller" class="scroll">
       <ScrollThumb />
       <AppHeader v-if="isLoggedIn && route.name !== 'login'" />

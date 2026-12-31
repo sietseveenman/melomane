@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The app's modal dialog (see stores/dialog): a text prompt or a confirmation.
+// The app's modal dialog (see stores/dialog): a text prompt, a confirmation, or a form of its own.
 import { nextTick, ref, watch } from "vue";
 import CrtCaret from "@/components/CrtCaret.vue";
 import Icon from "@/components/Icon.vue";
@@ -36,7 +36,18 @@ function submit() {
 <template>
   <Transition name="scrim">
     <div v-if="state" class="dialog-scrim" @click.self="closeDialog()">
+      <component
+        :is="state.form.component"
+        v-if="state.form"
+        v-bind="state.form.props"
+        class="dialog chassis"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="state.title"
+        @close="state?.resolve($event)"
+      />
       <form
+        v-else
         class="dialog chassis"
         role="dialog"
         aria-modal="true"

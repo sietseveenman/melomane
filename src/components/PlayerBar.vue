@@ -1,41 +1,80 @@
 <script setup lang="ts">
 // Mini player: a bottom dock on phones, a transport bar on
 // desktop. Both are rendered; container queries in tactile.css show one. The dock's
-// top row is the phone navigation (phones have no header): Radio, Settings, Library and
-// Favorites keys. It's always there; the now-playing row is its bottom row, and tapping it
-// opens Now Playing (which also has the equaliser).
+// top row is the phone navigation (phones have no header): Radio, Now playing, Settings,
+// Library and Favorites keys. It's always there; the now-playing row is its bottom row, only up while
+// something plays, and tapping it opens Now Playing (which also has the equaliser).
+//
+// While the radio is the current source (stores/radio) both show the station instead, with a
+// display and a knob to switch it on and off, and open the Radio page.
 //
 // Both float over the page and slide with transforms only (no layout animation):
-// - Phones: with nothing loaded, the whole dock is pushed down by the row's height, so
+// - Phones: with nothing playing, the whole dock is pushed down by the row's height, so
 //   the row sits below the screen edge and the tabs where the row would be.
 // - Desktop: the bar slides up from below the screen edge.
-// On /now both slide away (the dock down to its tabs) while the page's own transport is
-// on screen, and come back once it's scrolled out of view (stores/nowControls).
-import { computed, shallowRef, watch } from "vue";
+// On /now (and /radio, for the radio) both slide away, the dock down to its tabs, while the
+// page's own controls are on screen, and come back once they're scrolled out of view
+// (stores/pageControls).
+import { computed, ref, shallowRef, watch } from "vue";
 import type { Song } from "@/api";
 import { useRoute, useRouter } from "vue-router";
 import { formatTime } from "@/format";
 import { hasNext, hasPrevious } from "@/queue";
+import { hostOf } from "@/radio/radio";
 import { release } from "@/release";
 import { usePressedKey } from "@/stores/keyboard";
-import { useNowControlsVisible } from "@/stores/nowControls";
+import { usePageControlsVisible } from "@/stores/pageControls";
 import { usePlayer } from "@/stores/player";
+import { useRadio } from "@/stores/radio";
 import { useSync } from "@/stores/sync";
 import FavoriteSwitch from "./FavoriteSwitch.vue";
 import Icon from "./Icon.vue";
 import Knob from "./Knob.vue";
+import PowerKnob from "./PowerKnob.vue";
 import Slider from "./Slider.vue";
+import StationScope from "./StationScope.vue";
 
 const { player, state, current, progress, quality } = usePlayer();
 const pressed = usePressedKey();
 const route = useRoute();
 const router = useRouter();
-const onNow = computed(() => route.name === "now");
-const nowControls = useNowControlsVisible();
-/** The now-playing row / bar is shown: something's loaded, and /now's transport isn't in view. */
-const showNp = computed(() => !!current.value && !(onNow.value && nowControls.value));
+const {
+  active: radioActive,
+  on: radioOn,
+  station,
+  state: radioState,
+  signal,
+  visualized,
+  powered,
+} = useRadio();
+/** The full view of what's in the mini player. */
+const home = computed(() => (radioActive.value ? "radio" : "now"));
+const atHome = computed(() => route.name === home.value);
+const pageControls = usePageControlsVisible();
+/** The now-playing row / bar is shown: something's loaded, and its page's controls aren't in view. */
+const showNp = computed(
+  () => (radioActive.value || !!current.value) && !(atHome.value && pageControls.value),
+);
+/** How long the phone's row stays after a pause: to resume, and so the tabs don't slide under
+ * the thumb that just paused. */
+const LINGER_MS = 4000;
+const sounding = computed(() => (radioActive.value ? radioOn.value : state.value.playing));
+const lingering = ref(false);
+let linger: ReturnType<typeof setTimeout> | undefined;
+watch(sounding, (on) => {
+  clearTimeout(linger);
+  lingering.value = !on;
+  if (!on) linger = setTimeout(() => (lingering.value = false), LINGER_MS);
+});
+/** The phone's row: only while something plays, and never for the radio on its own page. */
+const dockUp = computed(
+  () =>
+    showNp.value &&
+    (sounding.value || lingering.value) &&
+    !(radioActive.value && route.name === "radio"),
+);
 function open() {
-  if (!onNow.value) void router.push({ name: "now" });
+  if (!atHome.value) void router.push({ name: home.value });
 }
 
 const volume = computed({
@@ -56,7 +95,7 @@ const subtitle = computed(() =>
 </script>
 
 <template>
-  <footer class="a-dock chassis" :class="{ collapsed: !showNp }">
+  <footer class="a-dock chassis" :class="{ collapsed: !dockUp }">
     <div class="tabs">
       <div class="well nameplate">
         <div class="grille"><i v-for="n in 12" :key="n" :class="{ hot: n === 4 }"></i></div>
@@ -73,6 +112,14 @@ const subtitle = computed(() =>
           aria-label="Radio"
         >
           <Icon name="radio" />
+        </RouterLink>
+        <RouterLink
+          to="/now"
+          class="tile"
+          :class="{ 'is-on': route.name === 'now' }"
+          aria-label="Now playing"
+        >
+          <Icon name="queue" />
         </RouterLink>
         <RouterLink
           to="/settings"
@@ -102,13 +149,24 @@ const subtitle = computed(() =>
     </div>
     <div
       class="np"
-      :inert="!showNp"
+      :inert="!dockUp"
       role="button"
       tabindex="0"
       @click="open()"
       @keydown.enter="open()"
     >
-      <template v-if="shown">
+      <template v-if="radioActive && station">
+        <div class="meta">
+          <b class="ellipsis title">{{ station.name }}</b>
+          <span class="micro xs ellipsis">{{ radioState.error ?? `Radio · ${signal}` }}</span>
+        </div>
+        <Icon name="forward" :size="16" class="go" aria-hidden="true" />
+        <div class="keys" @click.stop @keydown.enter.stop>
+          <StationScope v-if="visualized" class="dock-scope" />
+          <PowerKnob v-model="powered" small />
+        </div>
+      </template>
+      <template v-else-if="shown">
         <div class="meta">
           <b class="ellipsis title">{{ shown.title }}</b>
           <span class="micro xs ellipsis">{{ subtitle }}</span>
@@ -116,7 +174,7 @@ const subtitle = computed(() =>
         </div>
         <!-- The row opens Now Playing (shuffle, repeat, EQ live there). -->
         <Icon name="forward" :size="16" class="go" aria-hidden="true" />
-        <div class="keys" @click.stop>
+        <div class="keys" @click.stop @keydown.enter.stop>
           <FavoriteSwitch kind="song" :item="shown" small vertical />
           <div class="keybed row">
             <button
@@ -152,7 +210,23 @@ const subtitle = computed(() =>
   </footer>
 
   <Transition name="bar">
-    <footer v-if="current && showNp" class="a-bar chassis">
+    <footer v-if="radioActive && station && showNp" class="a-bar chassis">
+      <div class="np" role="button" tabindex="0" @click="open()" @keydown.enter="open()">
+        <div class="meta">
+          <b class="ellipsis title">{{ station.name }}</b>
+          <span class="micro xs ellipsis">{{ radioState.error ?? hostOf(station) }}</span>
+        </div>
+      </div>
+      <PowerKnob v-model="powered" small />
+      <StationScope label />
+      <div class="right">
+        <Knob v-model="volume" label="Volume" class="sm" />
+        <RouterLink to="/radio" class="tile queue" aria-label="Radio">
+          <Icon name="radio" :size="17" />
+        </RouterLink>
+      </div>
+    </footer>
+    <footer v-else-if="current && showNp" class="a-bar chassis">
       <div class="np" role="button" tabindex="0" @click="open()" @keydown.enter="open()">
         <div class="meta">
           <b class="ellipsis title">{{ current.title }}</b>
@@ -305,6 +379,9 @@ const subtitle = computed(() =>
 }
 .keys {
   align-items: center;
+}
+.dock-scope {
+  width: 104px;
 }
 .title {
   font-size: 14px;

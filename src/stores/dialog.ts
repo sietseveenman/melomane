@@ -1,7 +1,7 @@
-// One modal dialog at a time: a text prompt or a confirmation. Callers await the answer;
+// One modal dialog at a time: a text prompt, a confirmation or a form. Callers await the answer;
 // App renders <AppDialog>.
 
-import { readonly, shallowRef } from "vue";
+import { type Component, markRaw, readonly, shallowRef } from "vue";
 
 /** A prompt's second way to answer, as a button. It leaves the dialog open: `run` closes it. */
 export interface DialogExtra {
@@ -23,14 +23,16 @@ export interface DialogState {
   check?(text: string): string | undefined;
   extra?: DialogExtra;
   confirm: string;
-  resolve(answer: string | boolean | undefined): void;
+  /** A component to show instead of all that, with its props; its "close" event is the answer. */
+  form?: { component: Component; props: object };
+  resolve(answer: unknown): void;
 }
 
 const state = shallowRef<DialogState>();
 
 function open(d: Omit<DialogState, "resolve">) {
   state.value?.resolve(undefined); // a new dialog cancels the open one
-  return new Promise<string | boolean | undefined>((resolve) => {
+  return new Promise<unknown>((resolve) => {
     state.value = {
       ...d,
       resolve: (a) => {
@@ -62,6 +64,12 @@ export async function confirmAction(d: {
   confirm: string;
 }): Promise<boolean> {
   return (await open(d)) === true;
+}
+
+/** Show `component` as the dialog; resolves to what it emits with "close", undefined when cancelled. */
+export async function openForm<T>(title: string, component: Component, props: object) {
+  const form = { component: markRaw(component), props };
+  return (await open({ title, confirm: "", form })) as T | undefined;
 }
 
 export function closeDialog() {

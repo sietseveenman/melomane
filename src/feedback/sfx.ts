@@ -6,7 +6,7 @@
 // playback. Created on the first gesture (browsers only let a context start from one), and
 // suspended when idle or hidden so the audio hardware can sleep; the next click resumes it.
 
-import { type Burst, BURSTS, NOISE_VARIANTS, type Rub, RUB_Q, type Voice } from "./voices";
+import { type Burst, BURSTS, HISS, NOISE_VARIANTS, type Rub, RUB_Q, type Voice } from "./voices";
 
 /** Suspend the context after this long without a click. */
 const IDLE_MS = 20_000;
@@ -163,4 +163,47 @@ export function rub(v: Rub) {
   gain.gain.setTargetAtTime(0, t + RUB_HOLD, RUB_RELEASE);
   // Each call moves the stop further out; ten time constants on, it's long silent.
   src.stop(t + RUB_HOLD + RUB_RELEASE * 10);
+}
+
+/** The hiss playing now, if any. */
+let hissing: { sources: AudioScheduledSourceNode[]; gain: GainNode } | undefined;
+/** How quickly (s, time constant) the hiss comes up, and clears once there's a signal. */
+const HISS_ATTACK = 0.05;
+const HISS_RELEASE = 0.09;
+
+/** Sets how loud the radio hisses, 0..1; 0 stops it. */
+export function hiss(level: number) {
+  if (!level) {
+    if (!hissing || !ctx) return;
+    const { sources, gain } = hissing;
+    hissing = undefined;
+    gain.gain.cancelScheduledValues(ctx.currentTime);
+    gain.gain.setTargetAtTime(0, ctx.currentTime, HISS_RELEASE);
+    for (const s of sources) s.stop(ctx.currentTime + HISS_RELEASE * 8);
+    return;
+  }
+  const ac = context();
+  if (!ac || !master) return;
+  if (!hissing) {
+    const src = ac.createBufferSource();
+    src.buffer = rubNoise ??= makeRubNoise(ac);
+    src.loop = true;
+    const filter = ac.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = HISS.freq;
+    filter.Q.value = HISS.q;
+    const drift = ac.createOscillator();
+    drift.frequency.value = HISS.driftHz;
+    const depth = ac.createGain();
+    depth.gain.value = HISS.drift;
+    drift.connect(depth).connect(filter.frequency);
+    const gain = ac.createGain();
+    gain.gain.value = 0;
+    src.connect(filter).connect(gain).connect(master);
+    src.start(ac.currentTime, Math.random());
+    drift.start();
+    src.onended = () => gain.disconnect();
+    hissing = { sources: [src, drift], gain };
+  }
+  hissing.gain.gain.setTargetAtTime(HISS.gain * level, ac.currentTime, HISS_ATTACK);
 }

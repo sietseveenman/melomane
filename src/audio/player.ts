@@ -11,6 +11,7 @@
 // ends before the handoff (no preload in time) still swaps or loads from "ended".
 
 import * as Q from "@/queue";
+import type { MediaSessionPart } from "./mediaSession";
 
 /** The subset of HTMLAudioElement the player uses; tests pass a fake. */
 export interface AudioLike extends EventTarget {
@@ -53,7 +54,7 @@ export interface PlayerOptions<T> {
   release?(url: string): void;
   info(track: T): TrackInfo;
   /** Omit (or pass undefined) where Media Session isn't available. */
-  mediaSession?: MediaSession;
+  mediaSession?: MediaSessionPart;
   random?: Q.Random;
   /**
    * Read at each play/pause press: when true, playback spins up and down like a record

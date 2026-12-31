@@ -12,6 +12,8 @@ import type {
   PlayQueue,
   Playlist,
   PlaylistWithSongs,
+  RadioStation,
+  RadioStationInput,
   ResponseBase,
   SearchResult3,
   Song,
@@ -471,6 +473,59 @@ export function createClient(options: ClientOptions) {
         { id: ids, current, position: position === undefined ? undefined : Math.round(position) },
         opts,
       );
+    },
+
+    // --- Internet radio ------------------------------------------------------
+
+    /** Every station, by name. */
+    async getRadioStations(opts?: RequestOptions): Promise<RadioStation[]> {
+      const r = await pick<"internetRadioStations", { internetRadioStation?: RadioStation[] }>(
+        "internetRadioStations",
+        "getInternetRadioStations",
+        {},
+        opts,
+      );
+      return (r.internetRadioStation ?? []).map(({ coverArt, ...s }) => ({
+        ...s,
+        // Navidrome 0.61.0 answers the image's file name instead of its cover art id.
+        coverArt: coverArt && !coverArt.startsWith("ra-") ? `ra-${s.id}` : coverArt || undefined,
+      }));
+    },
+
+    // For admins only: anyone else gets ErrorCode.NotAuthorized. The parameter is homepageUrl,
+    // though the answer calls it homePageUrl.
+
+    /** Doesn't return the new station: load the list again. */
+    async createRadioStation({ name, streamUrl, homePageUrl }: RadioStationInput): Promise<void> {
+      await request("createInternetRadioStation", { name, streamUrl, homepageUrl: homePageUrl });
+    },
+
+    /** Replaces all three: leaving out the homepage would erase it. */
+    async updateRadioStation(
+      id: Id,
+      { name, streamUrl, homePageUrl }: RadioStationInput,
+    ): Promise<void> {
+      await request("updateInternetRadioStation", {
+        id,
+        name,
+        streamUrl,
+        homepageUrl: homePageUrl,
+      });
+    },
+
+    async deleteRadioStation(id: Id): Promise<void> {
+      await request("deleteInternetRadioStation", { id });
+    },
+
+    /** Whether the user is an admin. The answer also has their email address: only this leaves here. */
+    async isAdmin(opts?: RequestOptions): Promise<boolean> {
+      const user = await pick<"user", { adminRole?: boolean }>(
+        "user",
+        "getUser",
+        { username: credentials.username },
+        opts,
+      );
+      return user.adminRole === true;
     },
 
     // --- Media URLs (for <audio>/<img>, which can't send headers) ----------

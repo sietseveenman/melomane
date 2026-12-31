@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Variant A header, desktop only (a-top): console with Home, Search, Favorites,
-// Radio and Settings keys, rendered at the top of the scrolling <main> so it scrolls with the
+// Variant A header, desktop only (a-top): console with Home, Settings, Radio,
+// Now playing, Search and Favorites keys, rendered at the top of the scrolling <main> so it scrolls with the
 // page. Phones have no header: their navigation, settings and queue keys live in the
 // dock (PlayerBar).
 import { computed } from "vue";
@@ -52,6 +52,15 @@ const searchTarget = computed(() => (route.name === "library" ? route.fullPath :
         aria-label="Radio"
       >
         <Icon name="radio" :size="16" />
+      </RouterLink>
+      <RouterLink
+        to="/now"
+        class="tile sm key"
+        :class="{ 'is-on': route.name === 'now' }"
+        :aria-current="route.name === 'now' ? 'page' : undefined"
+        aria-label="Now playing"
+      >
+        <Icon name="queue" :size="16" />
       </RouterLink>
       <RouterLink
         :to="searchTarget"

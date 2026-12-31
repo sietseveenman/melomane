@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // A cover as the CRT shows it: phosphor duotone; true colour while its .crt-row is
-// hovered or focused.
+// hovered or focused, unless `mono`.
 import Cover from "@/components/Cover.vue";
 
-defineProps<{ id?: string; size?: number; round?: boolean }>();
+defineProps<{ id?: string; size?: number; round?: boolean; mono?: boolean }>();
 </script>
 
 <template>
-  <div class="ph-cover" :class="{ round }">
+  <div class="ph-cover" :class="{ round, mono }">
     <Cover :id="id" :size="size ?? 120" />
   </div>
 </template>
@@ -44,8 +44,8 @@ defineProps<{ id?: string; size?: number; round?: boolean }>();
   pointer-events: none;
   background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px);
 }
-:global(.crt-row:hover) .ph-cover :deep(img),
-:global(.crt-row:focus-visible) .ph-cover :deep(img) {
+:global(.crt-row:hover) .ph-cover:not(.mono) :deep(img),
+:global(.crt-row:focus-visible) .ph-cover:not(.mono) :deep(img) {
   filter: none;
   mix-blend-mode: normal;
 }

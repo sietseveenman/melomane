@@ -8,6 +8,7 @@ import { FLAT, isNeutral, routeSound, type SoundChain } from "@/audio/equaliser"
 import { replayGain as replayGainOf } from "@/audio/replaygain";
 import { currentTrack } from "@/queue";
 import { localUrl, storedSong } from "./downloads";
+import { musicSession } from "./mediaSession";
 import { useNetwork } from "./network";
 import { useSession } from "./session";
 import { useSettings } from "./settings";
@@ -106,7 +107,7 @@ const player = createPlayer<Song>({
     duration: song.duration,
     artworkUrl: song.coverArt ? client.value?.coverArtUrl(song.coverArt, 512) : undefined,
   }),
-  mediaSession: "mediaSession" in navigator ? navigator.mediaSession : undefined,
+  mediaSession: musicSession?.session,
   turntable: () => turntable.value,
   gain: (song) => replayGainOf(song.replayGain, replayGain.value),
 });

@@ -7,7 +7,8 @@ import { formatTime } from "@/format";
 import { hasNext, hasPrevious } from "@/queue";
 import { usePressedKey } from "@/stores/keyboard";
 import { usePlayer } from "@/stores/player";
-import { observeNowControls } from "@/stores/nowControls";
+import { observePageControls } from "@/stores/pageControls";
+import { useRadio } from "@/stores/radio";
 import { useSettings } from "@/stores/settings";
 import { takeOver, useSync } from "@/stores/sync";
 import Cover from "@/components/Cover.vue";
@@ -21,6 +22,11 @@ const { player, state, current, progress, quality } = usePlayer();
 const pressed = usePressedKey();
 const { keepPlaying, equaliser } = useSettings();
 const { elsewhere } = useSync();
+
+// Coming here with the radio switched off: back to the queue, also for the player bar and the
+// play key. A station that's on keeps playing until the music does.
+const radio = useRadio();
+if (current.value && !radio.on.value) radio.leave();
 
 const volume = computed({
   get: () => state.value.volume,
@@ -58,7 +64,7 @@ function cycleRepeat() {
 
 // The mini player slides away while these controls are on screen.
 const controls = ref<HTMLElement>();
-observeNowControls(controls);
+observePageControls(controls);
 
 // Drag to reorder and animated removal (see useListMotion).
 const list = ref<HTMLElement>();

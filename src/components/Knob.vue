@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Rotary knob: drag vertically, scroll, or use arrow keys. 0..1.
 // Clicks as it passes each detent (src/feedback). Double-click returns it to `rest`.
+// With `onOff` it's a rotary switch: a quarter turn between two stops, flipped by a click too.
 import { computed } from "vue";
 import { feedback } from "@/feedback";
 
@@ -13,6 +14,7 @@ const {
   valuetext,
   centred = false,
   rest,
+  onOff = false,
 } = defineProps<{
   label: string;
   /** A selector switch: the knob rests only at this many (2 or more) evenly spaced positions,
@@ -28,34 +30,64 @@ const {
   centred?: boolean;
   /** Where a double-click puts the knob; none when unset. */
   rest?: number;
+  /** A switch: 0 is off, 1 is on. */
+  onOff?: boolean;
 }>();
-const marks = computed(() => ticks ?? stops ?? 15);
-const notch = computed(() => step ?? (stops ? 1 / (stops - 1) : 0.05));
-const text = computed(() => valuetext ?? `${Math.round(model.value * 100)}%`);
+const positions = computed(() => (onOff ? 2 : stops));
+const marks = computed(() => ticks ?? positions.value ?? 15);
+const notch = computed(() => step ?? (positions.value ? 1 / (positions.value - 1) : 0.05));
+const text = computed(
+  () => valuetext ?? (onOff ? (model.value ? "On" : "Off") : `${Math.round(model.value * 100)}%`),
+);
+/** The knob's angle at `v`: 276° of travel, 90° for a switch, around straight up. */
+const angle = (v: number) => (v - 0.5) * (onOff ? 90 : 276);
+/** Dragging this far (px) turns it all the way. */
+const reach = computed(() => (onOff ? 40 : 150));
+/** Moved less than this (px), a press was a click. */
+const CLICK_SLOP = 4;
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
-const snap = (v: number) => (stops ? Math.round(v * (stops - 1)) / (stops - 1) : v);
-let start: { y: number; v: number } | undefined;
+function snap(v: number) {
+  const n = positions.value;
+  return n ? Math.round(v * (n - 1)) / (n - 1) : v;
+}
+let start: { y: number; v: number; dragged: boolean } | undefined;
 
 function set(v: number) {
   const from = model.value;
   const to = snap(clamp(v));
   if (to === from) return;
   model.value = to;
-  feedback.knob(from, to);
+  if (onOff) feedback.toggle(to > 0);
+  else feedback.knob(from, to);
 }
+const flip = () => set(1 - model.value);
 
 function down(e: PointerEvent) {
   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  start = { y: e.clientY, v: model.value };
+  start = { y: e.clientY, v: model.value, dragged: false };
 }
 function move(e: PointerEvent) {
-  if (start) set(start.v + (start.y - e.clientY) / 150);
+  if (!start) return;
+  const dy = start.y - e.clientY;
+  start.dragged ||= Math.abs(dy) >= CLICK_SLOP;
+  if (start.dragged) set(start.v + dy / reach.value);
+}
+function up() {
+  if (onOff && start && !start.dragged) flip();
+  start = undefined;
 }
 function wheel(e: WheelEvent) {
+  if (onOff) return; // scrolling past it shouldn't switch anything
+  e.preventDefault();
   set(model.value - Math.sign(e.deltaY) * notch.value);
 }
 function key(e: KeyboardEvent) {
+  if (onOff && (e.key === "Enter" || e.key === " ")) {
+    e.preventDefault();
+    if (!e.repeat) flip();
+    return;
+  }
   const n = notch.value;
   const d = { ArrowDown: -n, ArrowLeft: -n, ArrowUp: n, ArrowRight: n }[e.key];
   if (d === undefined) return;
@@ -67,20 +99,22 @@ function key(e: KeyboardEvent) {
 <template>
   <div
     class="knob"
-    role="slider"
+    :class="{ 'on-off': onOff, stepped: positions }"
+    :role="onOff ? 'switch' : 'slider'"
     tabindex="0"
     :aria-label="label"
-    aria-valuemin="0"
-    aria-valuemax="100"
-    :aria-valuenow="Math.round(model * 100)"
-    :aria-valuetext="text"
+    :aria-checked="onOff ? model > 0 : undefined"
+    :aria-valuemin="onOff ? undefined : 0"
+    :aria-valuemax="onOff ? undefined : 100"
+    :aria-valuenow="onOff ? undefined : Math.round(model * 100)"
+    :aria-valuetext="onOff ? undefined : text"
     :title="`${label} ${text}`"
-    :style="{ '--a': `${-138 + model * 276}deg` }"
+    :style="{ '--a': `${angle(model)}deg` }"
     @pointerdown="down"
     @pointermove="move"
-    @pointerup="start = undefined"
+    @pointerup="up"
     @pointercancel="start = undefined"
-    @wheel.prevent="wheel"
+    @wheel="wheel"
     @keydown="key"
     @dblclick="rest !== undefined && set(rest)"
   >
@@ -89,7 +123,7 @@ function key(e: KeyboardEvent) {
         v-for="i in marks"
         :key="i"
         :class="{ mid: centred && i === (marks + 1) / 2 }"
-        :style="{ '--t': `${-138 + ((i - 1) * 276) / Math.max(1, marks - 1)}deg` }"
+        :style="{ '--t': `${angle((i - 1) / Math.max(1, marks - 1))}deg` }"
       ></span>
     </div>
     <div class="skirt">
@@ -107,6 +141,11 @@ function key(e: KeyboardEvent) {
    the rotor carrying the molded pointer nub turns. The colourway comes from the
    theme (--knob-*, see KNOBS in theme/theme.ts); the fallbacks are the charcoal
    pot. */
+@property --a {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
 .knob {
   --size: 64px;
   --a: -138deg;
@@ -222,6 +261,22 @@ function key(e: KeyboardEvent) {
     inset 0.75px 1px 0.5px var(--cap-hi),
     inset -0.5px -0.75px 0.75px var(--cap-lo);
   pointer-events: none;
+}
+.knob.on-off {
+  cursor: pointer;
+}
+/* From stop to stop with a snap: slow off the detent, fast across, slow into the next. The
+   angle itself moves, so all that depends on it (pointer, grip, shadows) turns as one. */
+.knob.stepped {
+  transition: --a 0.2s cubic-bezier(1, 0, 0.2, 1.23);
+}
+.knob.stepped :is(.rotor, .grip, .grip::before) {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .knob.stepped {
+    transition: none;
+  }
 }
 .knob.sm {
   --size: 40px;
@@ -373,7 +428,6 @@ function key(e: KeyboardEvent) {
 }
 :root[data-knob="fluted"] .knob .grip::before {
   transform: rotate(var(--a));
-  transition: transform 0.06s linear;
   background: linear-gradient(
     calc(145deg - var(--a)),
     color-mix(in srgb, var(--skirt-top) 84%, #fff) 16%,
@@ -383,6 +437,9 @@ function key(e: KeyboardEvent) {
   /* Eight blunt points, with a flute scooped out between each two. */
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M46.7 10.1A40 40 0 0 1 53.3 10.1Q55.6 10.2 56.8 12.2A10 10 0 0 0 71.9 18.5Q74.2 17.9 75.8 19.4A40 40 0 0 1 80.6 24.2Q82.1 25.8 81.5 28.1A10 10 0 0 0 87.8 43.2Q89.8 44.4 89.9 46.7A40 40 0 0 1 89.9 53.3Q89.8 55.6 87.8 56.8A10 10 0 0 0 81.5 71.9Q82.1 74.2 80.6 75.8A40 40 0 0 1 75.8 80.6Q74.2 82.1 71.9 81.5A10 10 0 0 0 56.8 87.8Q55.6 89.8 53.3 89.9A40 40 0 0 1 46.7 89.9Q44.4 89.8 43.2 87.8A10 10 0 0 0 28.1 81.5Q25.8 82.1 24.2 80.6A40 40 0 0 1 19.4 75.8Q17.9 74.2 18.5 71.9A10 10 0 0 0 12.2 56.8Q10.2 55.6 10.1 53.3A40 40 0 0 1 10.1 46.7Q10.2 44.4 12.2 43.2A10 10 0 0 0 18.5 28.1Q17.9 25.8 19.4 24.2A40 40 0 0 1 24.2 19.4Q25.8 17.9 28.1 18.5A10 10 0 0 0 43.2 12.2Q44.4 10.2 46.7 10.1Z'/%3E%3C/svg%3E")
     center / 100% 100% no-repeat;
+}
+:root[data-knob="fluted"] .knob:not(.stepped) .grip::before {
+  transition: transform 0.06s linear;
 }
 :root[data-knob="fluted"] .knob .grip::after {
   display: none;

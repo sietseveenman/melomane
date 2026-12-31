@@ -7,7 +7,7 @@ import { watch } from "vue";
 import { useSettings } from "@/stores/settings";
 import { buzz } from "./haptics";
 import { SOUND_LEVELS } from "./levels";
-import { play, rub, setVolume, wake } from "./sfx";
+import { hiss, play, rub, setVolume, wake } from "./sfx";
 import {
   crossesDetent,
   detentVoice,
@@ -75,6 +75,10 @@ export const feedback = {
   snap(pitch = 1) {
     if (soundOn()) play(snapVoice(pitch));
     buzz("snap", haptics.value);
+  },
+  /** The radio searches for a signal: hisses at `level` (0..1) until it's set to 0. */
+  hiss(level: number) {
+    hiss(soundOn() ? level : 0);
   },
   /** A button pressed. */
   key(kind: KeyKind = "standard") {

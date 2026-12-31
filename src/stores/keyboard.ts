@@ -10,6 +10,7 @@ import { hasNext, hasPrevious } from "@/queue";
 import { closeDialog, useDialog } from "./dialog";
 import { toggleMute, usePlayer } from "./player";
 import { toast } from "./toast";
+import { useRadio } from "./radio";
 import { closeTrackMenu } from "./trackMenu";
 
 /** The actions that have a button to show pressed. */
@@ -21,6 +22,7 @@ const pressed = ref<ButtonAction>();
 let heldCode: string | undefined;
 
 const { player, state, current } = usePlayer();
+const radio = useRadio();
 const dialog = useDialog();
 
 const REPEAT_NAMES = { off: "Repeat off", all: "Repeat all", one: "Repeat one" } as const;
@@ -31,7 +33,7 @@ function stepVolume(from: number, steps: number) {
   return Math.min(1, Math.max(0, Number(to.toFixed(2))));
 }
 
-/** Runs `action`; false when it did nothing (nothing loaded, or its button is disabled). */
+/** Runs `action`; false when no key went down for it (nothing loaded, a disabled button, the radio's knob). */
 function run(action: Exclude<Action, "close">): boolean {
   if (action === "volumeUp" || action === "volumeDown") {
     const from = state.value.volume;
@@ -46,6 +48,14 @@ function run(action: Exclude<Action, "close">): boolean {
     feedback.toggle(!muted);
     toast(muted ? "Muted" : `Volume ${Math.round(state.value.volume * 100)}%`);
     return true;
+  }
+  // A station only goes on and off, with a knob: its click, and no key to show pressed.
+  if (radio.active.value) {
+    if (action === "toggle") {
+      radio.toggle();
+      feedback.toggle(radio.on.value);
+    }
+    return false;
   }
   // The rest act on what's playing, like the transport (which only shows with a song).
   if (!current.value) return false;

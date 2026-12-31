@@ -1,17 +1,17 @@
-// Whether Now Playing's own transport is on screen. While it is, the mini player
-// (PlayerBar) slides away: the same controls twice is one set too many. Scroll them out
+// Whether the page's own playback controls are on screen: Now Playing's transport, or the
+// Radio page's knobs. While they are, the mini player (PlayerBar) slides away: the same controls twice is one set too many. Scroll them out
 // of view (a long queue on a phone) and it slides back.
 
 import { onBeforeUnmount, readonly, ref, watch, type Ref } from "vue";
 
 const visible = ref(false);
 
-export function useNowControlsVisible() {
+export function usePageControlsVisible() {
   return readonly(visible);
 }
 
-/** Tracks `el` (Now Playing's controls) for as long as the calling component lives. */
-export function observeNowControls(el: Ref<HTMLElement | undefined>) {
+/** Tracks `el` (the page's controls) for as long as the calling component lives. */
+export function observePageControls(el: Ref<HTMLElement | undefined>) {
   let observer: IntersectionObserver | undefined;
   const stop = watch(
     el,

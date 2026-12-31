@@ -94,6 +94,12 @@ export function simulate(s: Signal, t: number) {
   }
 }
 
+/** Static, as between two stations: every band flickering on its own. */
+export function noise(s: Signal, random: () => number = Math.random) {
+  for (let i = 0; i < s.freq.length; i++) s.freq[i] = 25 + random() * 95;
+  for (let i = 0; i < s.time.length; i++) s.time[i] = 128 + (random() - 0.5) * 70;
+}
+
 /** Fills the signal with silence. */
 export function silence(s: Signal) {
   s.freq.fill(0);
@@ -129,6 +135,8 @@ export interface Frame {
   palette: Palette;
   motion: Motion;
   style: Visualizer;
+  /** Just the bars or the trace, edge to edge: for a strip too low for captions. */
+  compact?: boolean;
 }
 
 export function draw(f: Frame) {
@@ -176,6 +184,9 @@ function label(
 /** Room at the left and right of the screen. */
 const pad = 18;
 
+/** Low enough (the mini player's display) that every pixel of height counts. */
+const isLow = (f: Frame) => !!f.compact && f.h < 60;
+
 /** The top of the screen: a caption, and a VU matrix at the right. */
 function header(f: Frame, caption: readonly string[]) {
   const { ctx, w, palette: p } = f;
@@ -207,19 +218,23 @@ const TICKS = [63, 250, 1000, 4000, 16000];
 
 function spectrum(f: Frame) {
   const { ctx, w, h, dt, palette: p, motion: m } = f;
-  header(f, [
-    "ARCHIVE_LOG // RAYS RANGE 40 HZ - 16 KHZ",
-    "RAYS RANGE 40 HZ - 16 KHZ",
-    "40 HZ - 16 KHZ",
-  ]);
+  if (!f.compact) {
+    header(f, [
+      "ARCHIVE_LOG // RAYS RANGE 40 HZ - 16 KHZ",
+      "RAYS RANGE 40 HZ - 16 KHZ",
+      "40 HZ - 16 KHZ",
+    ]);
+  }
 
   // Bars with falling peak caps.
-  const count = w < 420 ? 24 : 40;
+  const count = w < 150 ? 12 : w < 420 ? 24 : 40;
   const vals = bands(f.signal, count);
-  const top = 54;
-  const base = h - 34;
+  const low = isLow(f);
+  const side = low ? 10 : pad;
+  const top = low ? 9 : f.compact ? 14 : 54;
+  const base = low ? h - 7 : f.compact ? h - 12 : h - 34;
   const span = base - top;
-  const step = (w - pad * 2) / count;
+  const step = (w - side * 2) / count;
   const bw = Math.max(3, step * 0.6);
   if (m.caps.length !== count) m.caps = Array.from({ length: count }, () => 0);
   glow(f, p.a, 6);
@@ -230,15 +245,16 @@ function spectrum(f: Frame) {
   ramp.addColorStop(1, p.b);
   ctx.fillStyle = ramp;
   vals.forEach((v, i) => {
-    const x = pad + i * step;
+    const x = side + i * step;
     const bh = Math.max(2, v * span);
     ctx.fillRect(x, base - bh, bw, bh);
     m.caps[i] = Math.max(v, m.caps[i]! - dt * 0.35);
     ctx.fillRect(x, base - m.caps[i]! * span - 4, bw, 2);
   });
 
-  // Baseline with frequency ticks.
   ctx.shadowBlur = 0;
+  if (f.compact) return;
+  // Baseline with frequency ticks.
   ctx.strokeStyle = p.ink;
   ctx.globalAlpha = 0.4;
   ctx.lineWidth = 1;
@@ -272,7 +288,9 @@ function punch(f: Frame) {
 
 function wave(f: Frame) {
   const { ctx, w, h, dt, palette: p, signal, motion: m } = f;
-  header(f, ["SCOPE // WAVEFORM · TRIGGER RISING", "SCOPE // WAVEFORM", "SCOPE"]);
+  if (!f.compact) {
+    header(f, ["SCOPE // WAVEFORM · TRIGGER RISING", "SCOPE // WAVEFORM", "SCOPE"]);
+  }
   const t = signal.time;
   // Trigger on the first rising zero crossing, so a steady tone stands still.
   const span = Math.floor(t.length / 2);
@@ -283,9 +301,12 @@ function wave(f: Frame) {
       break;
     }
   }
-  const top = 48;
-  const mid = top + (h - top - 16) / 2;
-  const amp = (h - top - 24) / 2;
+  const low = isLow(f);
+  const side = low ? 10 : pad;
+  const top = low ? 2 : f.compact ? 6 : 48;
+  const bottom = low ? 2 : f.compact ? 6 : 16;
+  const mid = top + (h - top - bottom) / 2;
+  const amp = (h - top - bottom - 8) / 2;
 
   // Overdriven, more so on a beat: quiet passages swing wide too, and tanh rounds off the
   // loud ones before they leave the screen.
@@ -296,7 +317,7 @@ function wave(f: Frame) {
   );
   const path = (points: number[]) => {
     points.forEach((v, k) =>
-      ctx.lineTo(pad + (k / (points.length - 1)) * (w - pad * 2), mid - v * amp),
+      ctx.lineTo(side + (k / (points.length - 1)) * (w - side * 2), mid - v * amp),
     );
   };
 
@@ -306,8 +327,8 @@ function wave(f: Frame) {
   ctx.lineWidth = 1;
   ctx.setLineDash([3, 5]);
   ctx.beginPath();
-  ctx.moveTo(pad, mid);
-  ctx.lineTo(w - pad, mid);
+  ctx.moveTo(side, mid);
+  ctx.lineTo(w - side, mid);
   ctx.stroke();
   ctx.setLineDash([]);
 
@@ -315,9 +336,9 @@ function wave(f: Frame) {
   ctx.globalAlpha = 0.18 + 0.16 * hit;
   ctx.fillStyle = p.b;
   ctx.beginPath();
-  ctx.moveTo(pad, mid);
+  ctx.moveTo(side, mid);
   path(trace);
-  ctx.lineTo(w - pad, mid);
+  ctx.lineTo(w - side, mid);
   ctx.fill();
 
   // Persistence: the last few traces, fading with age.

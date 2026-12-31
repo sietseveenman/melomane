@@ -22,22 +22,50 @@ export interface AudioTap {
   close(): void;
 }
 
+/** Whether this browser can tap playing audio; Safari can't. */
+export const canTap = () =>
+  typeof AudioContext !== "undefined" &&
+  typeof HTMLMediaElement !== "undefined" &&
+  "captureStream" in HTMLMediaElement.prototype;
+
+/**
+ * Each element's capture, shared by its taps. Chrome gives an element one capture at a time: a
+ * second one takes over from the first, and stopping either silences both. So taps that
+ * overlap (a page's visualizer closing while the player bar's opens) have to use the same one.
+ */
+const captures = new Map<HTMLMediaElement, { stream: MediaStream; taps: number }>();
+
+function capture(el: HTMLMediaElement): MediaStream | undefined {
+  let c = captures.get(el);
+  if (!c) {
+    try {
+      c = { stream: (el as Capturable).captureStream!(), taps: 0 };
+    } catch {
+      return;
+    }
+    captures.set(el, c);
+  }
+  c.taps++;
+  return c.stream;
+}
+
+function release(el: HTMLMediaElement) {
+  const c = captures.get(el);
+  if (!c || --c.taps > 0) return;
+  captures.delete(el);
+  for (const t of c.stream.getTracks()) t.stop();
+}
+
 export function tapAudio(playing: () => HTMLMediaElement, fftSize = 2048): AudioTap | undefined {
   if (
     typeof (playing() as Capturable).captureStream !== "function" ||
     typeof AudioContext === "undefined"
   )
     return;
-  /** One capture per element, made when it first plays while tapped. */
+  /** The captures this tap uses, one per element, from when it first plays while tapped. */
   const streams = new Map<HTMLMediaElement, MediaStream | undefined>();
   function streamOf(el: HTMLMediaElement) {
-    if (!streams.has(el)) {
-      try {
-        streams.set(el, (el as Capturable).captureStream!());
-      } catch {
-        streams.set(el, undefined);
-      }
-    }
+    if (!streams.has(el)) streams.set(el, capture(el));
     return streams.get(el);
   }
   if (!streamOf(playing())) return;
@@ -79,7 +107,8 @@ export function tapAudio(playing: () => HTMLMediaElement, fftSize = 2048): Audio
     },
     close() {
       source?.disconnect();
-      for (const stream of streams.values()) for (const t of stream?.getTracks() ?? []) t.stop();
+      for (const [el, stream] of streams) if (stream) release(el);
+      streams.clear();
       void ctx.close().catch(() => {});
     },
   };

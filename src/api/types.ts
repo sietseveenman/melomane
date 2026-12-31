@@ -165,6 +165,24 @@ export interface PlayQueue {
   entry?: Song[];
 }
 
+/** An internet radio station, shared by all users; only admins can change them. */
+export interface RadioStation {
+  id: Id;
+  name: string;
+  streamUrl: string;
+  homePageUrl?: string;
+  /** OpenSubsonic; only when an image was uploaded for the station. */
+  coverArt?: Id;
+}
+
+/** What an admin fills in for a station. */
+export interface RadioStationInput {
+  name: string;
+  streamUrl: string;
+  /** Empty for none. */
+  homePageUrl: string;
+}
+
 export interface OpenSubsonicExtension {
   name: string;
   versions: number[];

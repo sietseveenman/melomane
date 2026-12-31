@@ -217,6 +217,73 @@ describe("endpoints", () => {
   });
 });
 
+describe("radio stations", () => {
+  it("reads the stations, and their images' ids", async () => {
+    const station = { id: "1", name: "A", streamUrl: "https://a.example/live" };
+    const fetch = stubFetch(
+      ok({
+        internetRadioStations: {
+          internetRadioStation: [
+            { ...station, coverArt: "" },
+            { ...station, id: "2", coverArt: "ra-2" },
+            { ...station, id: "3", coverArt: "3_logo.png" },
+          ],
+        },
+      }),
+    );
+    const stations = await client(fetch).getRadioStations();
+    expect(requestedUrl(fetch).pathname).toBe("/rest/getInternetRadioStations");
+    expect(stations.map((s) => s.coverArt)).toEqual([undefined, "ra-2", "ra-3"]);
+  });
+
+  it("is an empty list without stations", async () => {
+    expect(await client(stubFetch(ok({ internetRadioStations: {} }))).getRadioStations()).toEqual(
+      [],
+    );
+  });
+});
+
+describe("managing radio stations", () => {
+  const input = { name: "A & B", streamUrl: "https://a.example/live?x=1", homePageUrl: "" };
+
+  it("creates and updates with every field, so an empty homepage is cleared", async () => {
+    const fetch = stubFetch(ok());
+    await client(fetch).createRadioStation(input);
+    await client(fetch).updateRadioStation("7", { ...input, homePageUrl: "https://a.example/" });
+    const [create, update] = [requestedUrl(fetch, 0), requestedUrl(fetch, 1)];
+    expect(create.pathname).toBe("/rest/createInternetRadioStation");
+    expect(create.searchParams.get("name")).toBe("A & B");
+    expect(create.searchParams.get("streamUrl")).toBe(input.streamUrl);
+    expect(create.searchParams.get("homepageUrl")).toBe("");
+    expect(update.pathname).toBe("/rest/updateInternetRadioStation");
+    expect(update.searchParams.get("id")).toBe("7");
+    expect(update.searchParams.get("homepageUrl")).toBe("https://a.example/");
+  });
+
+  it("deletes by id", async () => {
+    const fetch = stubFetch(ok());
+    await client(fetch).deleteRadioStation("7");
+    expect(requestedUrl(fetch).pathname).toBe("/rest/deleteInternetRadioStation");
+    expect(requestedUrl(fetch).searchParams.get("id")).toBe("7");
+  });
+
+  it("reports the refusal for someone who isn't an admin", async () => {
+    const fetch = stubFetch(failed(ErrorCode.NotAuthorized));
+    const e = await rejection(client(fetch).createRadioStation(input));
+    expect(e.code).toBe(ErrorCode.NotAuthorized);
+  });
+
+  it("asks for the user's own role, and returns nothing else", async () => {
+    const fetch = stubFetch(
+      ok({ user: { username: "me", email: "x@y.example", adminRole: true } }),
+    );
+    expect(await client(fetch).isAdmin()).toBe(true);
+    expect(requestedUrl(fetch).searchParams.get("username")).toBe("me");
+    expect(await client(stubFetch(ok({ user: { adminRole: false } }))).isAdmin()).toBe(false);
+    expect(await client(stubFetch(ok({ user: {} }))).isAdmin()).toBe(false);
+  });
+});
+
 describe("playlist editing", () => {
   it("creates a playlist with songs and returns it", async () => {
     const playlist = { id: "p1", name: "Mix", songCount: 2, duration: 1, created: "", changed: "" };
