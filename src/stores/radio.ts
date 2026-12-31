@@ -16,6 +16,7 @@ import { createRadio, isOn, SIGNAL } from "@/radio/radio";
 import { musicSession, radioSession } from "./mediaSession";
 import { usePlayer } from "./player";
 import { useSession } from "./session";
+import { radioElement } from "./sound";
 
 /** Turning the dial past a station faster than this doesn't connect to it (ms). */
 const SETTLE_MS = 400;
@@ -23,9 +24,9 @@ const SETTLE_MS = 400;
 const { session, client } = useSession();
 const { player, state: playerState } = usePlayer();
 
-const audio = new Audio();
 const radio = createRadio<RadioStation>({
-  audio,
+  audio: radioElement,
+  plainAudio: new Audio(),
   securePage: location.protocol === "https:",
 });
 const state = shallowRef(radio.state);
@@ -40,6 +41,8 @@ const signal = computed(() => SIGNAL[state.value.status]);
 /** The visualizer shows the real sound or isn't there: not every browser and station allows it. */
 const tappable = canTap();
 const visualized = computed(() => tappable && !state.value.plain);
+/** The equaliser and the other sound settings can't get at this station (stores/sound.ts). */
+const bypassed = computed(() => state.value.plain);
 
 watch(
   () => playerState.value.volume,
@@ -161,7 +164,7 @@ function tune(to: RadioStation, settleMs = 0) {
 
 /** An analyser on the radio's audio, for the visualizer; close it when done. */
 export function tapRadio() {
-  return tapAudio(() => audio);
+  return tapAudio(() => radioElement);
 }
 
 export function useRadio() {
@@ -172,6 +175,7 @@ export function useRadio() {
     searching,
     signal,
     visualized,
+    bypassed,
     active: computed(() => active.value && !!station.value),
     leave,
     /** Turn the dial to a station: switches while playing, else only selects it. */

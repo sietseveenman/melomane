@@ -1,12 +1,14 @@
-// Radio engine: plays one live stream at a time on its own audio element. Separate from
+// Radio engine: plays one live stream at a time on its own audio elements. Separate from
 // the player (src/audio/player.ts), which is built on a queue, durations and seeking; a
 // live stream has none of those. Framework-agnostic: the store subscribes to snapshots.
 //
 // Stopping disconnects, and playing connects again to the live moment. A stream that drops
 // after it has played is retried (RETRY_DELAYS); one that never starts fails right away.
 //
-// The visualizer can only read a stream loaded in CORS mode, which a station has to allow;
-// the others don't load at all that way. So CORS is tried first, then a plain load.
+// The equaliser and the visualizer can only read a stream loaded in CORS mode, which a station
+// has to allow; the others don't load at all that way. So CORS is tried first, then a plain
+// load. That takes an element of its own: one that the equaliser has routed through Web Audio
+// stays routed (src/audio/equaliser.ts), and plays such a station as silence.
 
 /** The subset of HTMLAudioElement the radio uses; tests pass a fake. */
 export interface RadioAudio extends EventTarget {
@@ -42,7 +44,7 @@ export interface RadioState<T> {
   station?: T;
   status: RadioStatus;
   error?: string;
-  /** The station refused CORS when it last played: it plays, but can't be read. */
+  /** The station refused CORS when it last played: it plays, but can't be read or shaped. */
   plain: boolean;
 }
 
@@ -90,11 +92,17 @@ export function hostOf({ homePageUrl, streamUrl }: { homePageUrl?: string; strea
 export type Radio<T extends Tunable> = ReturnType<typeof createRadio<T>>;
 
 export function createRadio<T extends Tunable>(options: {
+  /** Plays stations in CORS mode. */
   audio: RadioAudio;
+  /** Plays the ones that refuse it; never route this one through Web Audio. */
+  plainAudio: RadioAudio;
   /** The app runs over HTTPS, where http:// streams get blocked. */
   securePage?: boolean;
 }) {
-  const { audio, securePage = false } = options;
+  const { plainAudio, securePage = false } = options;
+  options.audio.crossOrigin = "anonymous";
+  /** The element in use. */
+  let audio = options.audio;
   let state: RadioState<T> = { status: "off", plain: false };
   const listeners = new Set<(s: RadioState<T>) => void>();
   /** The one timer: settling on a station, a stall, or the wait before a retry. */
@@ -103,8 +111,8 @@ export function createRadio<T extends Tunable>(options: {
   /** This station has played since the user started it. */
   let played = false;
   let liveSince = 0;
-  /** Loading without CORS now. */
-  let withoutCors = false;
+  /** The browser wants another press before the plain element may play. */
+  let pressForPlain = false;
   /** The streams that last played that way. Each start tries CORS again: it may have been a hiccup. */
   const plainOnly = new Set<string>();
 
@@ -126,17 +134,27 @@ export function createRadio<T extends Tunable>(options: {
     audio.load(); // drops the connection
   }
 
+  /** Disconnect, and go on with the CORS element or the plain one. */
+  function use(plain: boolean) {
+    disconnect();
+    audio = plain ? plainAudio : options.audio;
+  }
+
   function connect() {
     const { station } = state;
     if (!station) return;
     set({ status: "connecting", error: undefined });
     after(STALL_MS, dropped);
-    audio.crossOrigin = withoutCors ? null : "anonymous";
-    audio.src = station.streamUrl;
-    audio.play().catch((e: unknown) => {
+    const el = audio;
+    el.src = station.streamUrl;
+    el.play().catch((e: unknown) => {
       // Refused without a user gesture. Other failures also arrive as an "error" event, or
       // mean that a newer connect() or a stop came in between.
-      if (e instanceof DOMException && e.name === "NotAllowedError") stop();
+      if (el !== audio || !(e instanceof DOMException) || e.name !== "NotAllowedError") return;
+      if (el !== plainAudio) return stop();
+      pressForPlain = true;
+      disconnect();
+      set({ status: "error", error: "Press play again." });
     });
   }
 
@@ -156,11 +174,11 @@ export function createRadio<T extends Tunable>(options: {
 
   /** Start over with the tuned station, after `settleMs`. */
   function start(settleMs = 0) {
-    disconnect();
+    use(pressForPlain);
+    pressForPlain = false;
     retries = 0;
     played = false;
     liveSince = 0;
-    withoutCors = false;
     if (!settleMs) return connect();
     set({ status: "connecting", error: undefined });
     after(settleMs, connect);
@@ -171,34 +189,40 @@ export function createRadio<T extends Tunable>(options: {
     set({ status: "off", error: undefined });
   }
 
-  audio.addEventListener("playing", () => {
+  /** Listen to both elements, for as far as they're in use. */
+  function listen(type: string, handler: () => void) {
+    for (const el of [options.audio, plainAudio]) {
+      el.addEventListener(type, () => el === audio && handler());
+    }
+  }
+  listen("playing", () => {
     if (!isOn(state.status) || !audio.src) return;
     clearTimeout(timer);
     played = true;
     const url = state.station?.streamUrl ?? "";
-    if (withoutCors) plainOnly.add(url);
+    const plain = audio === plainAudio;
+    if (plain) plainOnly.add(url);
     else plainOnly.delete(url);
     liveSince = Date.now();
-    set({ status: "live", plain: withoutCors });
+    set({ status: "live", plain });
   });
-  audio.addEventListener("waiting", () => {
+  listen("waiting", () => {
     if (state.status !== "live") return;
     set({ status: "connecting" });
     after(STALL_MS, dropped);
   });
-  audio.addEventListener("ended", () => {
+  listen("ended", () => {
     if (isOn(state.status) && audio.src) dropped();
   });
-  audio.addEventListener("error", () => {
+  listen("error", () => {
     if (!isOn(state.status) || !audio.src) return;
-    if (played || withoutCors) return dropped();
+    if (played || audio === plainAudio) return dropped();
     // Refused in CORS mode, or gone: a plain load tells.
-    withoutCors = true;
-    disconnect();
+    use(true);
     connect();
   });
   // Paused from outside, e.g. by the OS when headphones are unplugged.
-  audio.addEventListener("pause", () => {
+  listen("pause", () => {
     if (state.status === "live" && audio.paused && !audio.ended) stop();
   });
 
@@ -219,13 +243,18 @@ export function createRadio<T extends Tunable>(options: {
       const same = station?.streamUrl === state.station?.streamUrl;
       const on = isOn(state.status);
       set({ station, plain: plainOnly.has(station?.streamUrl ?? "") });
+      if (!same) pressForPlain = false;
       if (!station) stop();
       else if (same) return;
       else if (on) start(settleMs);
       else set({ status: "off", error: undefined });
     },
     play() {
-      if (state.station && !isOn(state.status)) start();
+      if (!state.station || isOn(state.status)) return;
+      // iOS wants a press for each element. Loading nothing on it during this one counts, so
+      // it may play later, once a station turns out to refuse CORS.
+      if (!plainAudio.src) plainAudio.load();
+      start();
     },
     stop,
     /** Skip the wait before the next attempt, e.g. when the connection is back. */
@@ -233,7 +262,7 @@ export function createRadio<T extends Tunable>(options: {
       if (state.status === "retrying") connect();
     },
     setVolume(v: number) {
-      audio.volume = Math.min(1, Math.max(0, v));
+      for (const el of [options.audio, plainAudio]) el.volume = Math.min(1, Math.max(0, v));
     },
   };
 }

@@ -68,10 +68,11 @@ export function testResult(
     case "connecting":
       return "Looking for a signal…";
     case "live":
-      if (!readable) return "It plays.";
-      return plain
-        ? "It plays, but without a visualizer: the station doesn't let apps read its sound."
-        : "It plays, with a visualizer.";
+      if (plain) {
+        const without = readable ? "equaliser and visualizer" : "equaliser";
+        return `It plays, but without ${without}: the station doesn't let apps read its sound.`;
+      }
+      return readable ? "It plays, with equaliser and visualizer." : "It plays, with equaliser.";
     case "retrying":
       return "The signal dropped. Trying again…";
     case "error":

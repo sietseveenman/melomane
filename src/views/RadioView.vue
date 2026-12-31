@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // Radio: a receiver for the server's internet radio stations. The CRT shows the tuned
 // station with a visualizer, a tuning scale with a mark per station, and the list; the tuning
-// knob clicks from station to station, and another switches it on and off. Admins can add stations
-// and edit them. Playing is up to src/stores/radio.ts, changing to src/stores/stations.ts.
+// knob clicks from station to station, and another switches it on and off. Above them the
+// equaliser's switch, and the way to its page. Admins can add stations and edit them. Playing is up to src/stores/radio.ts, changing to src/stores/stations.ts.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { RadioStation } from "@/api";
+import { eqPreset } from "@/audio/equaliser";
 import Icon from "@/components/Icon.vue";
 import Knob from "@/components/Knob.vue";
 import PowerKnob from "@/components/PowerKnob.vue";
@@ -13,6 +14,7 @@ import ScopeView from "@/components/now/ScopeView.vue";
 import StationForm from "@/components/StationForm.vue";
 import { useApi } from "@/composables/useApi";
 import { pad2 } from "@/composables/useHomeFeed";
+import { feedback } from "@/feedback";
 import { hostOf } from "@/radio/radio";
 import { confirmAction, openForm } from "@/stores/dialog";
 import { useNetwork } from "@/stores/network";
@@ -20,6 +22,7 @@ import { observePageControls } from "@/stores/pageControls";
 import { usePlayer } from "@/stores/player";
 import { tapRadio, useRadio } from "@/stores/radio";
 import { askRole, useRole } from "@/stores/role";
+import { useSettings } from "@/stores/settings";
 import { deleteStation, refreshStations, STATIONS } from "@/stores/stations";
 import { toast } from "@/stores/toast";
 
@@ -31,6 +34,7 @@ const {
   searching,
   signal,
   visualized,
+  bypassed,
   powered,
   dial,
   toggleStation,
@@ -102,6 +106,18 @@ async function edit(station?: RadioStation) {
   } catch (e) {
     toast(`Couldn't delete “${station.name}”: ${e instanceof Error ? e.message : e}`, 5000);
   }
+}
+
+const { equaliser } = useSettings();
+/** The preset, or why it does nothing here. */
+const eqSummary = computed(() => {
+  if (!equaliser.value.on) return "Off";
+  return bypassed.value ? "Not on this station" : (eqPreset(equaliser.value.gains) ?? "Custom");
+});
+function toggleEq() {
+  const on = !equaliser.value.on;
+  equaliser.value = { ...equaliser.value, on };
+  feedback.toggle(on);
 }
 
 const volume = computed({
@@ -239,6 +255,25 @@ watch([index, stations], async () => {
       </div>
 
       <div ref="panel" class="panel">
+        <div class="well eq">
+          <span class="txt">
+            <b>Equaliser</b>
+            <span class="micro xs ellipsis">{{ eqSummary }}</span>
+          </span>
+          <button
+            type="button"
+            role="switch"
+            class="switch"
+            :class="{ 'is-on': equaliser.on }"
+            :aria-checked="equaliser.on"
+            aria-label="Equaliser"
+            @click="toggleEq"
+          ></button>
+          <RouterLink to="/equaliser" class="pill sm eq-open" aria-label="Open the equaliser">
+            <Icon name="eq" :size="14" />
+            <span class="word">Open</span>
+          </RouterLink>
+        </div>
         <div class="well knob-unit tune">
           <span class="micro">Tuning</span>
           <Knob
@@ -462,6 +497,29 @@ watch([index, stations], async () => {
   gap: 12px;
   align-items: stretch;
 }
+/* The equaliser: a row of its own above the knobs. */
+.eq {
+  order: -3;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+}
+.eq .txt {
+  flex: 1;
+}
+.eq b {
+  font-size: 13px;
+}
+.eq > .switch,
+.eq-open {
+  flex: none;
+}
+.eq-open {
+  gap: 6px;
+  text-decoration: none;
+}
 .knob-unit {
   justify-content: space-between;
 }
@@ -478,7 +536,7 @@ watch([index, stations], async () => {
     --size: 56px;
   }
   .feed {
-    height: clamp(270px, 100cqh - 444px, 400px);
+    height: clamp(230px, 100cqh - 444px, 400px);
   }
   /* Room for the name; the signal is at the top of the display too. */
   .entry:has(.edit) .sig {
@@ -491,6 +549,14 @@ watch([index, stations], async () => {
   }
   .panel .knob-unit {
     padding-inline: 2px;
+  }
+  /* Room for the longest line, on two. */
+  .eq .word {
+    display: none;
+  }
+  .eq .micro {
+    white-space: normal;
+    line-height: 1.3;
   }
 }
 @container dev (min-width: 900px) {
@@ -508,7 +574,7 @@ watch([index, stations], async () => {
   }
   .panel {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: 1fr auto;
+    grid-template-rows: auto 1fr auto;
   }
   .panel :deep(.knob) {
     --size: 58px;
@@ -525,6 +591,14 @@ watch([index, stations], async () => {
     grid-column: auto;
     height: 124px;
     margin: 0;
+  }
+  /* The button below the name and the switch. */
+  .eq {
+    flex-wrap: wrap;
+    padding: 14px;
+  }
+  .eq-open {
+    flex: 1 0 100%;
   }
   .tune {
     order: -2;

@@ -7,7 +7,7 @@
 // captureStream (Safari) get no tap; the scope then simulates a signal.
 //
 // A cross-origin stream only shows up in the tap when the element loads it in CORS mode
-// (src/stores/player.ts sets crossOrigin); otherwise the copy is silent.
+// (src/stores/sound.ts sets crossOrigin); otherwise the copy is silent.
 
 type Capturable = HTMLMediaElement & { captureStream?: () => MediaStream };
 

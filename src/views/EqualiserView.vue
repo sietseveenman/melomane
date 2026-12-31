@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// Equaliser: presets, eight bands, balance, trim, volume and mono, beside the scope. The player bar's
-// eq button opens it; Settings links here too.
+// Equaliser: presets, eight bands, balance, trim, volume and mono, beside the scope. For music and
+// radio alike, except stations that don't allow it. Now playing, Radio and Settings link here.
 import { computed } from "vue";
 import PhosphorCover from "@/components/home/PhosphorCover.vue";
+import Icon from "@/components/Icon.vue";
 import Knob from "@/components/Knob.vue";
 import Scope from "@/components/now/Scope.vue";
 import Slider from "@/components/Slider.vue";
@@ -17,11 +18,14 @@ import {
   snapTrim,
   TRIM_RANGE,
 } from "@/audio/equaliser";
+import { hostOf } from "@/radio/radio";
 import { usePlayer } from "@/stores/player";
+import { useRadio } from "@/stores/radio";
 import { useSettings } from "@/stores/settings";
 
 const { equaliser, mono, balance, trim } = useSettings();
 const { player, state, current } = usePlayer();
+const { active: radioActive, station, signal, visualized, bypassed } = useRadio();
 
 const eqPresets = Object.keys(EQ_PRESETS);
 const eqName = computed(() => eqPreset(equaliser.value.gains));
@@ -75,7 +79,10 @@ function toggleEq(on: boolean) {
           <label class="check plate-head">
             <span>
               <b>Equaliser</b>
-              <span class="micro xs">Eight bands, ±12 dB.</span>
+              <span v-if="radioActive && bypassed" class="micro xs bypassed" role="status">
+                Not on {{ station?.name }}: it doesn't let apps read its sound.
+              </span>
+              <span v-else class="micro xs">Eight bands, ±12 dB.</span>
             </span>
             <input
               :checked="equaliser.on"
@@ -174,7 +181,7 @@ function toggleEq(on: boolean) {
 
           <p class="micro xs note">
             Trim sets the level going into the equaliser; above 0 dB a limiter keeps peaks from
-            clipping. Once the equaliser, trim, balance or mono is used, music plays through the
+            clipping. Once the equaliser, trim, balance or mono is used, sound plays through the
             browser's audio engine until the app reloads; some phones then pause it with the screen
             locked.
           </p>
@@ -182,7 +189,25 @@ function toggleEq(on: boolean) {
       </div>
 
       <div class="module deck">
-        <Scope demo class="sample">
+        <!-- The station, or the playing track. -->
+        <Scope v-if="radioActive && station" :key="String(visualized)" radio class="sample">
+          <div class="sample-row">
+            <span class="crt-num ph">RX</span>
+            <PhosphorCover v-if="station.coverArt" :id="station.coverArt" :size="96" mono />
+            <span v-else class="no-cover ph"><Icon name="radio" :size="20" /></span>
+            <span class="txt">
+              <b class="ellipsis">{{ station.name }}</b>
+              <span class="s ellipsis">{{ hostOf(station) }}</span>
+            </span>
+          </div>
+          <template #cell>
+            <div class="crt-cell">
+              <span class="micro xs">Signal</span>
+              <b class="ph">{{ signal }}</b>
+            </div>
+          </template>
+        </Scope>
+        <Scope v-else demo class="sample">
           <div class="sample-row">
             <span class="crt-num ph">A1</span>
             <PhosphorCover :id="current?.coverArt" :size="96" />
@@ -348,6 +373,16 @@ function toggleEq(on: boolean) {
   gap: 12px;
   padding: 10px 14px;
   border-bottom: 1px solid color-mix(in srgb, var(--phosphor) 25%, transparent);
+}
+.no-cover {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in srgb, var(--phosphor) 35%, transparent);
+  border-radius: calc(4px * var(--r));
+}
+.bypassed {
+  color: var(--ink);
 }
 .sample-row .txt {
   display: flex;

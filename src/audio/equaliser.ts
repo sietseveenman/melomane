@@ -1,10 +1,10 @@
 // Sound shaping on the playing <audio>: an 8-band equaliser, trim, mono and balance. Unlike the
-// scope's tap (analyser.ts) this has to route the elements themselves (the playing one and
-// the standby that preloads the next track, src/audio/player.ts) through Web Audio
+// scope's tap (analyser.ts) this has to route the elements themselves (the player's two and
+// the radio's, src/stores/sound.ts) through Web Audio
 // (createMediaElementSource), which can't be undone and ties playback to an AudioContext
 // that mobile browsers may suspend in the background. So it routes lazily: only once
 // something is in use (EQ on and off flat, trim, mono, or off-centre balance;
-// src/stores/player.ts); set back afterwards it stays routed, neutral, until reload.
+// src/stores/sound.ts); set back afterwards it stays routed, neutral, until reload.
 
 /** Band centres, Hz, about 1.25 octaves apart: a low shelf, six peaks, a high shelf. */
 export const EQ_BANDS = [40, 100, 250, 600, 1400, 3200, 7500, 16000] as const;

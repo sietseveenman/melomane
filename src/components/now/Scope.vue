@@ -4,13 +4,16 @@
 // one for a strip at the top of the screen, above the spectrum (the playing track). `demo` (Settings' theme preview)
 // simulates a signal while nothing plays, so the preview moves. `minimal` drops the
 // readout cells: just the screen. Clicking the drawing switches between bars and wave.
+// `radio`: the station's audio instead, which is real or not there, never simulated.
 import { ref } from "vue";
 import { tapPlayback, usePlayer } from "@/stores/player";
+import { tapRadio, useRadio } from "@/stores/radio";
 import ScopeView, { type Readout } from "./ScopeView.vue";
 
-defineProps<{ demo?: boolean; minimal?: boolean }>();
+defineProps<{ demo?: boolean; minimal?: boolean; radio?: boolean }>();
 
 const { state } = usePlayer();
+const { state: radioState, visualized, searching } = useRadio();
 
 const readout = ref<Readout>({
   levels: { low: 0, mid: 0, high: 0, db: -Infinity, peakHz: 0 },
@@ -28,7 +31,19 @@ const signalLabel = { live: "Live", sim: "Sim", off: "Standby" } as const;
   <div class="crt scope">
     <div class="crt-screen screen">
       <slot />
+      <template v-if="radio">
+        <ScopeView
+          v-if="visualized"
+          :open="tapRadio"
+          :playing="radioState.status === 'live'"
+          :noise="searching"
+          real
+          @readout="readout = $event"
+        />
+        <p v-else class="crt-empty none">No visualizer</p>
+      </template>
       <ScopeView
+        v-else
         :open="tapPlayback"
         :playing="state.playing"
         :demo="demo"
@@ -36,7 +51,8 @@ const signalLabel = { live: "Live", sim: "Sim", off: "Standby" } as const;
       />
     </div>
 
-    <div v-if="!minimal" class="crt-cells">
+    <!-- Nothing to read out for a station that can't be read. -->
+    <div v-if="!minimal && (!radio || visualized)" class="crt-cells">
       <div class="crt-cell">
         <span class="micro xs">Level</span>
         <b class="ph">{{ fmtDb(readout.levels.db) }}</b>
@@ -71,6 +87,9 @@ const signalLabel = { live: "Live", sim: "Sim", off: "Standby" } as const;
   display: flex;
   flex-direction: column;
   height: 280px;
+}
+.none {
+  margin: auto;
 }
 .crt-cell b {
   font-variant-numeric: tabular-nums;

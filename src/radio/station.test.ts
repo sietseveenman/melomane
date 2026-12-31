@@ -51,11 +51,12 @@ describe("checkStation", () => {
 });
 
 describe("testResult", () => {
-  it("says whether it plays, and with a visualizer", () => {
+  it("says whether it plays, and what works on it", () => {
     expect(testResult({ status: "off", plain: false }, true)).toBeUndefined();
-    expect(testResult({ status: "live", plain: false }, true)).toMatch(/with a visualizer/);
-    expect(testResult({ status: "live", plain: true }, true)).toMatch(/without a visualizer/);
-    expect(testResult({ status: "live", plain: false }, false)).toBe("It plays.");
+    expect(testResult({ status: "live", plain: false }, true)).toMatch(/with equaliser and vis/);
+    expect(testResult({ status: "live", plain: true }, true)).toMatch(/without equaliser and vis/);
+    expect(testResult({ status: "live", plain: true }, false)).toMatch(/without equaliser:/);
+    expect(testResult({ status: "live", plain: false }, false)).toBe("It plays, with equaliser.");
     expect(testResult({ status: "error", plain: false, error: "Gone." }, true)).toBe("Gone.");
   });
 });

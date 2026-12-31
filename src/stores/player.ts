@@ -4,7 +4,6 @@ import { computed, shallowRef, watch } from "vue";
 import type { Song } from "@/api";
 import { createPlayer, describePlayback, requestParams, type Quality } from "@/audio";
 import { tapAudio } from "@/audio/analyser";
-import { FLAT, isNeutral, routeSound, type SoundChain } from "@/audio/equaliser";
 import { replayGain as replayGainOf } from "@/audio/replaygain";
 import { currentTrack } from "@/queue";
 import { localUrl, storedSong } from "./downloads";
@@ -12,12 +11,12 @@ import { musicSession } from "./mediaSession";
 import { useNetwork } from "./network";
 import { useSession } from "./session";
 import { useSettings } from "./settings";
+import { musicElements } from "./sound";
 
 const VOLUME_KEY = "melomane.volume";
 
 const { client } = useSession();
-const { turntable, streamQuality, cellularQuality, equaliser, replayGain, mono, balance, trim } =
-  useSettings();
+const { turntable, streamQuality, cellularQuality, replayGain } = useSettings();
 const { cellular } = useNetwork();
 /** The stream quality for the connection we're on now. */
 const streamQualityNow = computed(() =>
@@ -66,38 +65,13 @@ function release(url: string) {
   if (objectUrls.delete(url)) URL.revokeObjectURL(url);
 }
 
-/** Two elements: the standby one preloads the next track (src/audio/player.ts). */
-const elements = [new Audio(), new Audio()] as const;
-for (const audio of elements) {
-  // Let the pitch bend with the speed, so the turntable ramp sounds like a record.
-  audio.preservesPitch = false;
-  // CORS mode (Navidrome sends the headers), so the now-playing scope can read the
-  // audio (src/audio/analyser.ts).
-  audio.crossOrigin = "anonymous";
-}
-elements[0].volume = Number(localStorage.getItem(VOLUME_KEY) ?? 1);
-
-// EQ, trim, mono and balance route the elements through Web Audio only once one is in use
-// (src/audio/equaliser.ts); from then on they stay routed, neutral when set back.
-let chain: SoundChain | undefined;
-watch(
-  () => ({
-    gains: equaliser.value.on ? equaliser.value.gains : FLAT,
-    trim: trim.value,
-    mono: mono.value,
-    balance: balance.value,
-  }),
-  (sound) => {
-    if (!chain && isNeutral(sound)) return;
-    chain ??= routeSound(elements);
-    chain?.set(sound);
-  },
-  { immediate: true },
-);
+// Let the pitch bend with the speed, so the turntable ramp sounds like a record.
+for (const audio of musicElements) audio.preservesPitch = false;
+musicElements[0].volume = Number(localStorage.getItem(VOLUME_KEY) ?? 1);
 
 const player = createPlayer<Song>({
-  audio: elements[0],
-  standby: elements[1],
+  audio: musicElements[0],
+  standby: musicElements[1],
   src,
   release,
   info: (song) => ({
@@ -156,7 +130,7 @@ export function toggleMute(): boolean {
 
 /** An analyser on the playing audio, for the now-playing scope; close it when done. */
 export function tapPlayback() {
-  return tapAudio(() => elements.find((el) => el === player.element) ?? elements[0]);
+  return tapAudio(() => musicElements.find((el) => el === player.element) ?? musicElements[0]);
 }
 
 export function usePlayer() {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The dialog for a radio station: a new one, or `station`'s details. Admins only. The test plays
-// the address through the radio's own engine, on an audio element of its own, so it says what the
+// the address through the radio's own engine, on audio elements of its own, so it says what the
 // Radio page will do with it. Closes with "saved", or "delete" to have the caller ask for that.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import type { RadioStation } from "@/api";
@@ -39,7 +39,11 @@ onMounted(() => focus("name"));
 const { player, state: playerState } = usePlayer();
 const radio = useRadio();
 const audio = new Audio();
-const tester = createRadio({ audio, securePage: location.protocol === "https:" });
+const tester = createRadio({
+  audio,
+  plainAudio: new Audio(),
+  securePage: location.protocol === "https:",
+});
 const trial = shallowRef(tester.state);
 const openTap = () => tapAudio(() => audio);
 tester.subscribe((s) => (trial.value = s));

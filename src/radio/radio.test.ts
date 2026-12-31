@@ -45,8 +45,9 @@ const C = { id: "c", name: "C", streamUrl: "https://c.example/live" };
 
 function setup() {
   const audio = new FakeAudio();
-  const radio = createRadio({ audio });
-  return { audio, radio };
+  const plainAudio = new FakeAudio();
+  const radio = createRadio({ audio, plainAudio });
+  return { audio, plainAudio, radio };
 }
 function live(station = A) {
   const s = setup();
@@ -131,52 +132,105 @@ describe("tuning while on", () => {
 });
 
 describe("CORS", () => {
-  it("plays a station without CORS when it refuses, but tries again on the next start", () => {
-    const { audio, radio } = setup();
-    radio.tune(A);
-    radio.play();
-    expect(audio.crossOrigin).toBe("anonymous");
-    audio.fire("error");
-    expect(audio.crossOrigin).toBeNull();
+  function refused() {
+    const s = setup();
+    s.radio.tune(A);
+    s.radio.play();
+    s.audio.fire("error");
+    return s;
+  }
+
+  it("plays a station that refuses CORS on the plain element, and tries CORS again on the next start", () => {
+    const { audio, plainAudio, radio } = refused();
+    expect([audio.crossOrigin, plainAudio.crossOrigin]).toEqual(["anonymous", null]);
+    expect([audio.src, plainAudio.src]).toEqual(["", A.streamUrl]);
     expect(radio.state.status).toBe("connecting");
-    audio.fire("playing");
+    plainAudio.fire("playing");
     expect(radio.state).toMatchObject({ status: "live", plain: true });
 
     radio.stop();
+    expect(plainAudio.src).toBe("");
     radio.play();
-    expect(audio.crossOrigin).toBe("anonymous");
+    expect([audio.src, plainAudio.src]).toEqual([A.streamUrl, ""]);
     expect(radio.state.plain).toBe(true); // until it's known to be otherwise
     audio.fire("playing");
     expect(radio.state.plain).toBe(false);
+  });
 
-    // Another station gets its own chance.
+  it("gives the next station its own chance", () => {
+    const { audio, plainAudio, radio } = refused();
+    plainAudio.fire("playing");
     radio.tune(B);
-    expect(audio.crossOrigin).toBe("anonymous");
+    expect([audio.src, plainAudio.src]).toEqual([B.streamUrl, ""]);
     expect(radio.state.plain).toBe(false);
   });
 
-  it("doesn't take a station that's down for one without CORS", () => {
-    const { audio, radio } = setup();
+  it("reconnects on the plain element", () => {
+    const { audio, plainAudio } = refused();
+    plainAudio.fire("playing");
+    plainAudio.fire("error");
+    vi.advanceTimersByTime(RETRY_DELAYS[0]);
+    expect(audio.connections).toHaveLength(1);
+    expect(plainAudio.connections).toHaveLength(2);
+  });
+
+  it("ignores the element that's not in use", () => {
+    const { audio, plainAudio, radio } = refused();
+    plainAudio.fire("playing");
+    audio.fire("error");
+    audio.fire("ended");
+    audio.fire("pause");
+    expect(radio.state.status).toBe("live");
+  });
+
+  it("asks for another press when the browser wants one for the plain element", async () => {
+    const { audio, plainAudio, radio } = setup();
+    plainAudio.rejectPlay = new DOMException("", "NotAllowedError");
     radio.tune(A);
     radio.play();
     audio.fire("error");
-    audio.fire("error");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(radio.state).toMatchObject({ status: "error", error: "Press play again." });
+
+    // That press starts with it, or it would be refused the same way.
+    plainAudio.rejectPlay = undefined;
     radio.play();
-    expect(audio.crossOrigin).toBe("anonymous");
+    expect(audio.connections).toHaveLength(1);
+    plainAudio.fire("playing");
+    expect(radio.state).toMatchObject({ status: "live", plain: true });
+
+    // Only that one.
+    radio.stop();
+    radio.play();
+    expect(audio.connections).toHaveLength(2);
+  });
+
+  it("doesn't take a station that's down for one without CORS", () => {
+    const { audio, plainAudio, radio } = refused();
+    plainAudio.fire("error");
+    expect(radio.state).toMatchObject({ status: "error", plain: false });
+    radio.play();
+    expect(audio.connections).toHaveLength(2);
+  });
+
+  it("sets the volume of both", () => {
+    const { audio, plainAudio, radio } = setup();
+    radio.setVolume(0.4);
+    expect([audio.volume, plainAudio.volume]).toEqual([0.4, 0.4]);
   });
 });
 
 describe("trouble", () => {
   it("gives up right away on a station that never played", () => {
-    const { audio, radio } = setup();
+    const { audio, plainAudio, radio } = setup();
     radio.tune(A);
     radio.play();
-    audio.fire("error"); // in CORS mode
-    audio.fire("error"); // plain
+    audio.fire("error");
+    plainAudio.fire("error");
     expect(radio.state.status).toBe("error");
     expect(radio.state.error).toBeTruthy();
     vi.advanceTimersByTime(60_000);
-    expect(audio.connections).toHaveLength(2);
+    expect([...audio.connections, ...plainAudio.connections]).toHaveLength(2);
   });
 
   it("gives up on a station that doesn't answer", () => {
