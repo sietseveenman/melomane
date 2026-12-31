@@ -7,6 +7,7 @@
 // the rows between the start and the target slide over by one row to open a gap where
 // the item will land. On drop the list is reordered for real, with transitions off for
 // a frame so rows don't jump, and the dragged row eases from where it was let go.
+// In a list with its own `scroller`, holding the row near its top or bottom edge scrolls it.
 //
 // Remove: the row fades out, then the rows below spring up into place (FLIP: measure,
 // remove, invert with a transform, play), each starting a little after the one above
@@ -20,6 +21,13 @@ import { nextTick, ref, shallowReactive, shallowRef, type Ref } from "vue";
 const FADE_MS = 140;
 const STAGGER_S = 0.035;
 const SPRING = "transform 0.5s cubic-bezier(0.24, 1.1, 0.44, 1)";
+/** How close to the scroller's edge a drag starts scrolling it (px). */
+const EDGE = 48;
+/** Scroll speed (px/s) where that zone starts, and at the edge and beyond. */
+const SCROLL_MIN = 80;
+const SCROLL_MAX = 900;
+/** How far the pointer has to move toward an edge first: picking up a row there isn't enough. */
+const SCROLL_SLACK = 6;
 
 export function useListMotion<K extends string | number>(
   list: Ref<HTMLElement | undefined>,
@@ -28,6 +36,8 @@ export function useListMotion<K extends string | number>(
     first?: () => number;
     keyAt: (index: number) => K;
     move: (from: number, to: number) => void;
+    /** The element the list scrolls in: scrolls along with a drag near its edges. */
+    scroller?: Ref<HTMLElement | undefined>;
   },
 ) {
   const first = opts.first ?? (() => 0);
@@ -37,6 +47,8 @@ export function useListMotion<K extends string | number>(
   let mids: number[] = [];
   let step = 0; // dragged row height + gap: how far the other rows shift
   let startY = 0;
+  let pointerY = 0;
+  let startScroll = 0;
   /** removeWithMotion is applying its own removal: the change animates itself. */
   let removing = false;
 
@@ -50,18 +62,70 @@ export function useListMotion<K extends string | number>(
     mids = rects.map((b) => b.top + b.height / 2);
     const gap = rects.length > 1 ? rects[1]!.top - rects[0]!.bottom : 0;
     step = own.height + gap;
-    startY = e.clientY;
+    startY = pointerY = e.clientY;
     drag.value = { from: index, to: index, dy: 0 };
+    const scroller = opts.scroller?.value;
+    if (!scroller) return;
+    startScroll = scroller.scrollTop;
+    scrollAlong(scroller);
   }
 
   function dragMove(e: PointerEvent) {
+    pointerY = e.clientY;
+    place();
+  }
+
+  /** Put the dragged row under the pointer, and find where it would land. */
+  function place() {
     const d = drag.value;
     if (!d) return;
     const f = first();
-    const y = mids[d.from - f]! + (e.clientY - startY);
-    let to = f + mids.filter((m) => m < y).length;
+    const own = mids[d.from - f]!;
+    const scroller = opts.scroller?.value;
+    let dy = pointerY - startY + (scroller ? scroller.scrollTop - startScroll : 0);
+    let to = f + mids.filter((m) => m < own + dy).length;
     if (to > d.from) to--; // the dragged row's own midpoint is counted
-    drag.value = { ...d, to: Math.max(f, to), dy: e.clientY - startY };
+    // Within the list: a row past its end would make it longer, and scroll on forever.
+    if (scroller) dy = Math.min(mids.at(-1)! - own, Math.max(mids[0]! - own, dy));
+    drag.value = { ...d, to: Math.max(f, to), dy };
+  }
+
+  /** px/s to scroll at for where the pointer is: up is negative, 0 away from the edges. */
+  function scrollSpeed(scroller: HTMLElement) {
+    const box = scroller.getBoundingClientRect();
+    // The part on screen: on a phone the list can run on below the window.
+    const above = Math.max(0, box.top) + EDGE - pointerY;
+    const below = pointerY - (Math.min(innerHeight, box.bottom) - EDGE);
+    const moved = pointerY - startY;
+    const speed = (depth: number) =>
+      SCROLL_MIN + (SCROLL_MAX - SCROLL_MIN) * Math.min(1, depth / EDGE);
+    if (above > 0 && moved < -SCROLL_SLACK) return -speed(above);
+    if (below > 0 && moved > SCROLL_SLACK) return speed(below);
+    return 0;
+  }
+
+  /** While dragging: scroll near the edges, and keep the row under the pointer as the list
+   * scrolls (also by wheel). */
+  function scrollAlong(scroller: HTMLElement) {
+    const dragged = drag.value?.from;
+    let last = performance.now();
+    let seen = scroller.scrollTop;
+    let rest = 0; // scrollTop may round: what's left goes to the next frame
+    const frame = (now: number) => {
+      if (drag.value?.from !== dragged || !scroller.isConnected) return;
+      const speed = scrollSpeed(scroller);
+      rest = speed ? rest + (speed * Math.min(50, Math.max(0, now - last))) / 1000 : 0;
+      last = now;
+      const px = Math.trunc(rest);
+      rest -= px;
+      if (px) scroller.scrollTop += px;
+      if (scroller.scrollTop !== seen) {
+        seen = scroller.scrollTop;
+        place();
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
   }
 
   function dragEnd() {

@@ -11,7 +11,6 @@ import { observePageControls } from "@/stores/pageControls";
 import { useRadio } from "@/stores/radio";
 import { useSettings } from "@/stores/settings";
 import { takeOver, useSync } from "@/stores/sync";
-import Cover from "@/components/Cover.vue";
 import Icon from "@/components/Icon.vue";
 import Knob from "@/components/Knob.vue";
 import PhosphorCover from "@/components/home/PhosphorCover.vue";
@@ -82,6 +81,7 @@ const {
   first: () => queue.value.index + 1,
   keyAt: (i) => queue.value.items[i]!.key,
   move: (from, to) => player.move(from, to),
+  scroller: list,
 });
 
 function removeItem(key: number) {
@@ -276,52 +276,63 @@ function removeItem(key: number) {
               </button>
             </span>
           </div>
-          <p v-if="!upNext.length" class="micro">
-            {{
-              !keepPlaying
-                ? "Nothing queued."
-                : fromDownloads
-                  ? "Your downloads follow again, reshuffled."
-                  : "Similar songs follow when this one ends."
-            }}
-          </p>
-          <div ref="list" class="q-group" :class="{ dragging: drag, settling: settle }">
-            <div
-              v-for="{ item, index } in upNext"
-              :key="item.key"
-              :data-index="index"
-              :data-key="item.key"
-              class="track-pill q-item"
-              :class="{ dragging: drag?.from === index, leaving: leaving.has(item.key) }"
-              :style="rowStyle(item.key, index)"
-              @click="player.jumpTo(index)"
-            >
-              <span
-                class="grip"
-                aria-hidden="true"
-                @click.stop
-                @pointerdown.stop="dragStart($event, index)"
-                @pointermove="dragMove"
-                @pointerup="dragEnd"
-                @pointercancel="dragCancel"
+          <div class="crt">
+            <div class="crt-screen feed">
+              <div
+                v-if="upNext.length"
+                ref="list"
+                class="crt-scroll q-list"
+                :class="{ dragging: drag, settling: settle }"
               >
-                <Icon name="grip" :size="16" />
-              </span>
-              <Cover :id="item.track.coverArt" :size="80" />
-              <span class="t">
-                <b class="ellipsis">{{ item.track.title }}</b>
-                <span class="micro xs ellipsis">{{ item.track.artist }}</span>
-              </span>
-              <button
-                class="more"
-                :aria-label="`Remove ${item.track.title} from queue`"
-                @click.stop="removeItem(item.key)"
-              >
-                <Icon name="close" :size="14" />
-              </button>
+                <div
+                  v-for="{ item, index } in upNext"
+                  :key="item.key"
+                  :data-index="index"
+                  :data-key="item.key"
+                  class="entry"
+                  :class="{ dragging: drag?.from === index, leaving: leaving.has(item.key) }"
+                  :style="rowStyle(item.key, index)"
+                >
+                  <span
+                    class="grip"
+                    aria-hidden="true"
+                    @pointerdown="dragStart($event, index)"
+                    @pointermove="dragMove"
+                    @pointerup="dragEnd"
+                    @pointercancel="dragCancel"
+                  >
+                    <Icon name="grip" :size="16" />
+                  </span>
+                  <button type="button" class="crt-row" @click="player.jumpTo(index)">
+                    <span class="crt-num ph">{{ pad2(index + 1) }}</span>
+                    <PhosphorCover :id="item.track.coverArt" :size="96" />
+                    <span class="txt">
+                      <span class="t ellipsis">{{ item.track.title }}</span>
+                      <span class="s ellipsis">{{ item.track.artist }}</span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    class="remove"
+                    :aria-label="`Remove ${item.track.title} from queue`"
+                    @click="removeItem(item.key)"
+                  >
+                    <Icon name="close" :size="14" />
+                  </button>
+                </div>
+              </div>
+              <p v-else class="crt-empty">
+                {{
+                  !keepPlaying
+                    ? "Nothing queued"
+                    : fromDownloads
+                      ? "Your downloads follow again, reshuffled"
+                      : "Similar songs follow when this one ends"
+                }}
+              </p>
             </div>
           </div>
-          <!-- At the end of the list, where the queue runs out. -->
+          <!-- Below the list, where the queue runs out. -->
           <label class="keep">
             <span>
               <b>Keep playing</b>
@@ -365,12 +376,6 @@ function removeItem(key: number) {
     grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
     align-items: start;
   }
-  /* The player stays in view while a long queue scrolls past, as far from the top as
-     .page's side padding (32px on desktop). */
-  .col:not(.col-q) {
-    position: sticky;
-    top: 32px;
-  }
 }
 .col {
   display: flex;
@@ -398,7 +403,7 @@ function removeItem(key: number) {
 div.now-row {
   cursor: default;
 }
-.now-row .txt {
+.crt-row .txt {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -611,55 +616,115 @@ div.now-row {
   outline-offset: 4px;
   border-radius: 999px;
 }
-.q-group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+/* The queue, on a CRT like the radio's stations: it scrolls inside the screen, which is as
+   high as its rows until the panel fills the window. */
+.feed {
+  max-height: clamp(230px, 100cqh - 320px, 480px);
 }
-.q-item {
-  display: grid;
-  grid-template-columns: 18px 40px minmax(0, 1fr) auto;
+.q-list {
+  isolation: isolate; /* a dragged row stays under the scanlines */
+}
+.entry {
+  display: flex;
   align-items: center;
-  gap: 10px;
+  border-bottom: 1px dashed color-mix(in srgb, var(--phosphor) 14%, transparent);
+  /* A text selection (or iOS's long-press callout) would hijack drag-to-reorder. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition:
+    opacity 0.14s ease,
+    transform 0.14s ease;
 }
-.q-item .cover {
-  width: 40px;
-  border-radius: 6px;
+.entry:last-child {
+  border-bottom: 0;
 }
-.q-item .t {
-  display: flex;
-  flex-direction: column;
+.entry .crt-row {
+  flex: 1;
   min-width: 0;
+  grid-template-columns: 22px 44px minmax(0, 1fr);
+  padding-inline: 8px;
+  border-bottom: 0;
 }
-.q-group.dragging .q-item {
+/* The whole row lights up, the grip's and the cross's parts too. */
+@media (hover: hover) {
+  .entry:hover {
+    background: color-mix(in srgb, var(--phosphor) 10%, transparent);
+  }
+}
+.entry .crt-row:hover:not(:focus-visible) {
+  background: none;
+}
+/* No native image drag; clicks land on the row. */
+.entry :deep(img) {
+  pointer-events: none;
+}
+.q-list.dragging .entry {
   transition: transform 0.18s ease;
 }
-.q-group .q-item.dragging {
+/* Opaque: it slides over the other rows. */
+.q-list .entry.dragging {
   position: relative;
   z-index: 2;
   transition: none;
-  box-shadow: var(--raise-md);
+  background: color-mix(in srgb, var(--phosphor) 18%, var(--crt-bg));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--phosphor) 45%, transparent);
 }
-.q-item.leaving {
+.entry.leaving {
   opacity: 0;
   transform: scale(0.96);
   pointer-events: none;
 }
-.q-group.settling .q-item {
+.q-list.settling .entry {
   transition: none;
 }
+.grip,
+.remove {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  color: color-mix(in srgb, var(--phosphor) 55%, transparent);
+}
 .grip {
-  color: var(--muted);
+  padding-inline: 10px 4px;
   cursor: grab;
   touch-action: none;
-  display: flex;
 }
-.more {
+.remove {
+  padding: 0 14px;
   background: none;
   border: 0;
-  color: var(--muted);
   cursor: pointer;
-  padding: 6px;
+}
+/* Phones: the display reaches closer to the panel's sides, for room for the titles; the
+   smallest leave out the numbers. */
+@container dev (max-width: 639px) {
+  .col-q .crt {
+    margin-inline: calc(10px - var(--pad));
+    padding: 8px;
+  }
+  .entry .crt-row {
+    gap: 10px;
+    padding-inline: 4px;
+  }
+}
+@container dev (max-width: 380px) {
+  .entry .crt-row {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+  .entry .crt-num {
+    display: none;
+  }
+}
+.grip:hover,
+.remove:hover,
+.remove:focus-visible {
+  color: var(--phosphor);
+}
+.remove:focus-visible {
+  outline: 1px solid var(--phosphor);
+  outline-offset: -4px;
 }
 /* Shuffle and repeat: vertical switches beside the transport on desktop, horizontal ones
    in the queue's header on phones. Last, so they win over .modes / .q-actions above. */
